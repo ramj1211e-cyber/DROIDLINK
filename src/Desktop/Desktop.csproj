@@ -4,6 +4,10 @@
     <AssemblyName>DroidLink.Desktop</AssemblyName>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>../../docs/assets/droidlink.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Content Include="../../community/*.json" Link="community/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
 </Project>

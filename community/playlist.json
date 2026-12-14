@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Open Spotify and look for a Play button",
+  "app": "com.spotify.music",
+  "steps": [
+    {
+      "op": "open"
+    },
+    {
+      "op": "wait",
+      "ms": 1600
+    },
+    {
+      "op": "tap",
+      "target": "label:Play",
+      "when": "label:Play"
+    }
+  ]
+}

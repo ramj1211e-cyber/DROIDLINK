@@ -39,3 +39,4 @@ foreach(var path in Directory.GetFiles("community","*.json")){
     Reject(()=>(flow with {Version=2}).Validate(),"version guard");
 }
 Console.WriteLine($"{count} checks passed");
+if(args is ["--emulator",var serial,var apk,var folder])await DeviceChecks.Run(serial,apk,folder);

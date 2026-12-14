@@ -7,7 +7,7 @@ using System.Xml.Linq;
 
 namespace DroidLink;
 
-public record Element(string Id,string Label,string Text,string Class,bool Clickable,bool Focused,int X,int Y);
+public record Element(string Id,string Label,string Text,string Class,bool Clickable,bool Focused,int X,int Y,int Left,int Top,int Right,int Bottom);
 public record Info(string Model,string Android,string Api,string Size,string Battery);
 public record BuildInfo(string Package,string Version,string Code,string Sha256);
 public sealed partial class Phone {
@@ -72,7 +72,7 @@ public sealed partial class Phone {
             int N(int n)=>int.Parse(b.Groups[n].Value,CultureInfo.InvariantCulture);
             if(N(3)<=N(1)||N(4)<=N(2))continue;
             list.Add(new(A("resource-id"),A("content-desc"),A("text"),A("class"),A("clickable")=="true",
-                A("focused")=="true",(N(1)+N(3))/2,(N(2)+N(4))/2));
+                A("focused")=="true",(N(1)+N(3))/2,(N(2)+N(4))/2,N(1),N(2),N(3),N(4)));
             if(list.Count>1500)throw new LinkException("Too many visible elements.");
         }
         return list;
@@ -83,7 +83,7 @@ public sealed partial class Phone {
         await Check(app,ct);
         return ParseUi(xml,app);
     }
-    internal async Task<byte[]> Screen(string app,CancellationToken ct) {
+    public async Task<byte[]> Screen(string app,CancellationToken ct) {
         await Check(app,ct);
         var png=await Bytes(ct,12,"exec-out","screencap","-p");
         await Check(app,ct);

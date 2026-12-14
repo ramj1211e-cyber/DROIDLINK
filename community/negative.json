@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Empty alias validation",
+  "app": "org.droidlink.demo",
+  "steps": [
+    {
+      "op": "open"
+    },
+    {
+      "op": "tap",
+      "target": "label:reset"
+    },
+    {
+      "op": "tap",
+      "target": "label:register"
+    },
+    {
+      "op": "assert",
+      "target": "text:Use 3 to 24 letters or digits",
+      "retries": 1
+    }
+  ]
+}

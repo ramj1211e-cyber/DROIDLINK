@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Open a reading list in Firefox",
+  "app": "org.mozilla.firefox",
+  "steps": [
+    {
+      "op": "open"
+    },
+    {
+      "op": "wait",
+      "ms": 800
+    },
+    {
+      "op": "tap",
+      "target": "label:Menu",
+      "when": "label:Menu"
+    },
+    {
+      "op": "tap",
+      "target": "text:Bookmarks",
+      "when": "text:Bookmarks"
+    }
+  ]
+}

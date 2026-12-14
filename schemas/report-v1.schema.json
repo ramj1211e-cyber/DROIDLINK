@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DROIDLINK run report",
+  "type": "object",
+  "required": [
+    "name",
+    "app",
+    "started",
+    "steps",
+    "passed"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "app": {
+      "type": "string"
+    },
+    "started": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "op",
+          "status",
+          "attempts",
+          "elapsedMs",
+          "detail"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "op": {
+            "enum": [
+              "open",
+              "close",
+              "inspect",
+              "screenshot",
+              "tap",
+              "swipe",
+              "text",
+              "back",
+              "assert",
+              "wait",
+              "diagnose"
+            ]
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped",
+              "stopped"
+            ]
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "elapsedMs": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "artifact": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

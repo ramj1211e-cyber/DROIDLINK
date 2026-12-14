@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Capture an app baseline",
+  "app": "org.droidlink.demo",
+  "steps": [
+    {
+      "op": "open"
+    },
+    {
+      "op": "wait",
+      "ms": 800
+    },
+    {
+      "op": "screenshot"
+    }
+  ]
+}

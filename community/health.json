@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Lab CPU, memory and recent crashes",
+  "app": "org.droidlink.demo",
+  "steps": [
+    {
+      "op": "diagnose"
+    }
+  ]
+}

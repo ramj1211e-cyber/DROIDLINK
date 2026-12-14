@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DROIDLINK workflow v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "name",
+    "app",
+    "steps"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1
+    },
+    "app": {
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op"
+        ],
+        "properties": {
+          "op": {
+            "enum": [
+              "open",
+              "close",
+              "inspect",
+              "screenshot",
+              "tap",
+              "swipe",
+              "text",
+              "back",
+              "assert",
+              "wait",
+              "diagnose"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^(label|id|text):[^\\u0000-\\u001f\\u007f]+$"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._@+-]{1,120}$"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "minItems": 2,
+            "maxItems": 4
+          },
+          "ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30000
+          },
+          "when": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^(label|id|text):[^\\u0000-\\u001f\\u007f]+$"
+          },
+          "retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "continueOnError": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "target"
+              ]
+            },
+            "then": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "tap",
+                    "assert"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "value"
+              ]
+            },
+            "then": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "text"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "points"
+              ]
+            },
+            "then": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "tap",
+                    "swipe"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "const": "tap"
+                }
+              }
+            },
+            "then": {
+              "oneOf": [
+                {
+                  "required": [
+                    "points"
+                  ],
+                  "properties": {
+                    "points": {
+                      "maxItems": 2
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "target"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "const": "assert"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "target"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "const": "text"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "value"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "const": "swipe"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "points",
+                "ms"
+              ],
+              "properties": {
+                "points": {
+                  "minItems": 4
+                },
+                "ms": {
+                  "minimum": 50,
+                  "maximum": 3000
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "const": "wait"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "ms"
+              ],
+              "properties": {
+                "ms": {
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "swipe",
+                    "wait"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "ms": {
+                  "const": 0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "inspect",
+                    "assert",
+                    "diagnose",
+                    "screenshot"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "retries": {
+                  "const": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
