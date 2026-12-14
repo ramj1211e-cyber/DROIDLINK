@@ -99,11 +99,16 @@ public sealed record TestReport(string Name, string App, DateTimeOffset Started,
         if (new FileInfo(path).Length > 512 * 1024)
             throw new LinkException("Report exceeds 512 KiB.");
         var report = Wire.Read<TestReport>(File.ReadAllText(path, Encoding.UTF8));
-        if (report.Name is not { Length: > 0 and <= 80 } || !Phone.ValidApp(report.App) ||
-            report.Started == default || report.Steps is not { Count: > 0 and <= 100 })
+        report.Validate();
+        return report;
+    }
+    internal void Validate()
+    {
+        if (Name is not { Length: > 0 and <= 80 } || !Phone.ValidApp(App) ||
+            Started == default || Steps is not { Count: > 0 and <= 100 })
             throw new LinkException("Invalid report header.");
         int next = 1;
-        foreach (var step in report.Steps)
+        foreach (var step in Steps)
         {
             if (step == null || step.Number != next++ || !Step.Operations.Contains(step.Op)
                 || step.Status is not ("passed" or "failed" or "stopped" or "skipped")
@@ -112,6 +117,5 @@ public sealed record TestReport(string Name, string App, DateTimeOffset Started,
                     && step.Artifact != $"step-{step.Number:00}.txt"))
                 throw new LinkException("Invalid step in report.");
         }
-        return report;
     }
 }

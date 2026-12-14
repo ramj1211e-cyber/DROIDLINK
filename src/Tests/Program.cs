@@ -114,6 +114,7 @@ try
     }
 }
 finally { File.Delete(temporary); }
+ReportComparisonChecks.Run(Check, Reject);
 foreach (var path in Directory.GetFiles("community", "*.json"))
 {
     var flow = Flow.Load(path);
