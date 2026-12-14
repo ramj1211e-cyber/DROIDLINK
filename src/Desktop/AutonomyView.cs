@@ -5,7 +5,8 @@ public partial class MainWindow
     TextBlock? budget;
     UIElement AutonomyView()
     {
-        if (session?.Active != true) return Locked();
+        if (session?.Active != true)
+            return lastPlan is { } ended ? EndedPlanView(ended.Reason, ended.When) : Locked();
         var scope = Current;
         if (scope.Autonomy is { } active)
         {
@@ -14,12 +15,13 @@ public partial class MainWindow
             budget = H("");
             UpdateBadge();
             return Scroll(Split(Stack(
-                Card(Kicker("MCP   /   " + L("AUTONOMY ON", "AUTONOMIE AKTIV")),
+                Card(Kicker("MCP   /   " + (active.TestPlan != null
+                    ? L("PLAN APPROVED", "TESTPLAN FREIGEGEBEN") : L("AUTONOMY ON", "AUTONOMIE AKTIV"))),
                     H(active.TestPlan != null ? L("Developer test plan", "Entwickler-Testplan") :
                         active.Registration ? L("Offline registration", "Offline-Registrierung") : L("Check markers", "Merkmale prüfen")),
                     Note(scope.Phone.Device.Model + "\n" + scope.App +
                         (active.Client is { } owner ? "\n" + L("MCP connection: ", "MCP-Verbindung: ") + owner.Label : "")),
-                    budget, Note(L("Expires at ", "Endet um ") + scope.Expires.LocalDateTime.ToString("HH:mm:ss")),
+                    budget, PlanExpiry(scope),
                     Note(string.Join("   ·   ", active.Operations)),
                     Btn(L("Stop and revoke", "Stoppen und widerrufen"), () => EmergencyClick(this, new()), true)),
                 Card(H(L("Approved scope", "Freigabe")),
@@ -54,14 +56,22 @@ public partial class MainWindow
         connection.MaxLength = 14;
         connection.CharacterCasing = CharacterCasing.Upper;
         System.Windows.Automation.AutomationProperties.SetName(connection, connectionTitle);
+        var labelStatus = PlanLabel();
         var pairing = Stack(Note(L(
             "Call devices in your trusted MCP client. Even when access is off, it shows a connection label. Enter it here and keep that client open.",
             "Im vertrauten MCP-Client devices aufrufen. Auch ohne Freigabe erscheint eine Kennung. Hier eingeben und den Client geöffnet lassen.")),
-            Txt(connectionTitle), connection);
+            Txt(connectionTitle), connection, labelStatus);
         pairing.Visibility = Visibility.Collapsed;
-        usePlan.Checked += (_, _) => { markers.IsEnabled = false; pairing.Visibility = Visibility.Visible; };
+        connection.TextChanged += (_, _) => ShowPlanLabel(labelStatus, connection.Text);
+        usePlan.Checked += (_, _) =>
+        {
+            markers.IsEnabled = false;
+            pairing.Visibility = Visibility.Visible;
+            StartPlanClock(() => ShowPlanLabel(labelStatus, connection.Text));
+        };
         usePlan.Unchecked += (_, _) =>
         {
+            StopPlanClock();
             markers.IsEnabled = true;
             pairing.Visibility = Visibility.Collapsed;
             connection.Clear();
@@ -114,19 +124,12 @@ public partial class MainWindow
                     || !await target.MobileActive(nonce, ct))
                     throw new DeniedException(L("Mobile approval absent.", "Mobile-Freigabe fehlt."));
             }
-            var detail = (client == null ? "" : L("Only MCP connection: ", "Nur diese MCP-Verbindung: ") + client.Label + "\n") +
-                $"{target.Device.Model}   /   {target.Device.Serial}\n{scope.App}\n{grant.Maximum} ×   /   {duration} min\n" +
-                string.Join(", ", grant.Operations) + "\n" + (grant.TestPlan?.Summary ?? string.Join(", ", grant.Markers)) + "\n" +
-                (grant.TestPlan != null ? L("Only authorize safe, offline test handlers you wrote and reviewed.\n",
-                    "Nur selbst geschriebene und geprüfte, harmlose Offline-Testaktionen freigeben.\n") : "") +
-                (grant.Operations.Contains("text") ? AutonomyGrant.TestNames + "\n" : "") +
-                "SHA-256\n" + grant.Sha256 + "\n\n" +
-                (client != null
-                    ? L("Match the label in your trusted client. This grant ends on disconnect. The client's provider may receive approved test results.",
-                        "Kennung im vertrauten Client abgleichen. Beim Trennen endet die Freigabe. Der Anbieter kann freigegebene Testergebnisse erhalten.")
-                    : L("All local MCP clients can use this grant without individual prompts. Only approved test results can leave the desktop. Your provider may receive them. Keep one trusted client open.",
-                        "Alle lokalen MCP-Clients dürfen diese Freigabe ohne Einzelabfrage nutzen. Nur freigegebene Testergebnisse können zum Anbieter gelangen. Nur einen vertrauten Client geöffnet lassen."));
-            if (!await Ask(L("Authorize this test?", "Diesen Test freigeben?"), detail, ct)) return;
+            if (!await ReviewAutonomy(scope, grant, ct))
+            {
+                if (client != null && scope == session && scope.Active)
+                    Notify(L("Test plan not approved.", "Testplan nicht freigegeben."));
+                return;
+            }
             ct.ThrowIfCancellationRequested();
             await ActivateAutonomy(scope, grant, nonce);
         }
@@ -147,6 +150,29 @@ public partial class MainWindow
                     Btn(L("Agent setup", "Agenten einrichten"), () => Navigate("agents")))), 1.05));
     }
 
+    Task<bool> ReviewAutonomy(Session scope, AutonomyGrant grant, CancellationToken ct)
+    {
+        var client = grant.Client;
+        var target = scope.Phone;
+        var limits = client == null ? $"{grant.Maximum} ×   /   {grant.Minutes} min" :
+            L($"{grant.Maximum} steps · up to {grant.Minutes} min", $"{grant.Maximum} Schritte · bis zu {grant.Minutes} Min.");
+        var detail = (client == null ? "" : L("Only MCP connection: ", "Nur diese MCP-Verbindung: ") + client.Label + "\n") +
+            $"{target.Device.Model}   /   {target.Device.Serial}\n{scope.App}\n{limits}\n" +
+            string.Join(", ", grant.Operations) + "\n" + (grant.TestPlan?.Summary ?? string.Join(", ", grant.Markers)) + "\n" +
+            (grant.TestPlan != null ? L("Only authorize safe, offline test handlers you wrote and reviewed.\n",
+                "Nur selbst geschriebene und geprüfte, harmlose Offline-Testaktionen freigeben.\n") : "") +
+            (grant.Operations.Contains("text") ? AutonomyGrant.TestNames + "\n" : "") +
+            "SHA-256\n" + grant.Sha256 + "\n\n" +
+            (client != null
+                ? L("Match the label in your trusted client. This grant ends on disconnect. The client's provider may receive approved test results.",
+                    "Kennung im vertrauten Client abgleichen. Beim Trennen endet die Freigabe. Der Anbieter kann freigegebene Testergebnisse erhalten.")
+                : L("All local MCP clients can use this grant without individual prompts. Only approved test results can leave the desktop. Your provider may receive them. Keep one trusted client open.",
+                    "Alle lokalen MCP-Clients dürfen diese Freigabe ohne Einzelabfrage nutzen. Nur freigegebene Testergebnisse können zum Anbieter gelangen. Nur einen vertrauten Client geöffnet lassen."));
+        var title = client == null ? L("Authorize this test?", "Diesen Test freigeben?") :
+            L("Approve this plan for one run?", "Testplan für einen Lauf freigeben?");
+        return Ask(title, detail, ct, approval: client == null ? null : L("Approve plan", "Plan freigeben"));
+    }
+
     async Task ActivateAutonomy(Session previous, AutonomyGrant grant, string? nonce)
     {
         if (previous != session || !previous.Active || busyRun || recording || mirror is { HasExited: false })
@@ -164,6 +190,7 @@ public partial class MainWindow
             ct.ThrowIfCancellationRequested();
             limited.Token.ThrowIfCancellationRequested();
             session = limited;
+            WatchPlan(limited);
             agents = true;
             mobileNonce = nonce ?? "";
             Log(new(DateTimeOffset.Now, Origin.Agent, "autonomy", "granted"));
