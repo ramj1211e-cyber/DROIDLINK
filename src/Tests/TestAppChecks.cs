@@ -34,6 +34,11 @@ internal static class TestAppChecks
             var plan = await Read(valid);
             Step[] expected = [new("assert", Start), new("tap", Increment), new("assert", Added), new("tap", Reset), new("assert", Cleared)];
             check(plan.Steps.SequenceEqual(expected), "developer QA: exact ordered plan from a hash-checked APK");
+            using var agentSteps = JsonDocument.Parse(Wire.Encode(plan.AgentSteps));
+            var calls = agentSteps.RootElement.EnumerateArray().ToArray();
+            check(calls.All(c => c.EnumerateObject().Select(p => p.Name).Order().SequenceEqual(new[] { "op", "target" }))
+                && calls.Select(c => Wire.Read<Step>(c.GetRawText())).SequenceEqual(expected),
+                "developer QA: advertised MCP act arguments contain only op and target and replay exactly");
             for (int i = 0; i < expected.Length; i++) plan.Authorize(expected[i], i);
             foreach (var (bad, label) in new (Step, string)[] {
                 (new("inspect"), "no raw inspection"), (new("tap", Increment), "no skipped assertion"),

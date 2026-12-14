@@ -17,6 +17,8 @@ public sealed class TestAppPlan
     public string App { get; }
     public string Sha256 { get; }
     public ReadOnlyCollection<Step> Steps { get; }
+    // Project only fields allowed by the MCP act schema, never workflow-only defaults or ms=0.
+    public IEnumerable<object> AgentSteps => Steps.Select(s => new { s.Op, s.Target });
     public string Summary => string.Join("\n", Steps.Select((step, i) => $"{i + 1}. {step.Summary()}"));
 
     TestAppPlan(Contract plan, string expectedApp, string sha256)

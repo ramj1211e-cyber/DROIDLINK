@@ -13,7 +13,7 @@ public sealed partial class Session
         operations = grant.Operations,
         markers = grant.Markers,
         aliases = grant.Operations.Contains("text") ? AutonomyGrant.TestNames : null,
-        steps = grant.TestPlan?.Steps,
+        steps = grant.TestPlan?.AgentSteps,
         rule = grant.TestPlan != null
             ? "Use act exactly once per step in the listed order. Start with the first assertion. No inspect, text, coordinates or retries. Stop after the last assertion."
             : grant.Registration
