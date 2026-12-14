@@ -1,0 +1,15 @@
+bin/
+obj/
+artifacts/
+.vs/
+.idea/
+*.user
+*.pfx
+*.keystore
+*.jks
+*.apk
+*.log
+.env*
+.DS_Store
+local.properties
+*.suo
