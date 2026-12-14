@@ -112,7 +112,8 @@ public sealed partial class Adb(string? executable = null)
                 a[1] is not ("device" or "offline" or "unauthorized" or "recovery" or "bootloader"))
                 continue;
             string Field(string key) => a.FirstOrDefault(x => x.StartsWith(key + ":", StringComparison.Ordinal))?[(key.Length + 1)..] ?? "";
-            list.Add(new(a[0], a[1], Field("model").Replace('_', ' ') is { Length: > 0 } m ? m : "Android", Field("transport_id")));
+            var transport = a.Count(x => x.StartsWith("transport_id:", StringComparison.Ordinal)) == 1 ? Field("transport_id") : "";
+            list.Add(new(a[0], a[1], Field("model").Replace('_', ' ') is { Length: > 0 } m ? m : "Android", transport));
         }
         return list;
     }
@@ -120,11 +121,10 @@ public sealed partial class Adb(string? executable = null)
     public static Device? ReturningDevice(Device previous, IEnumerable<Device> found)
     {
         // A LAN address can be reassigned. Restore only a unique USB serial or emulator in this process.
-        if (previous.State != "device" || previous.Serial.Contains(':') ||
-            previous.Serial.EndsWith("._adb-tls-connect._tcp", StringComparison.OrdinalIgnoreCase))
+        if (previous.State != "device" || IsWireless(previous.Serial))
             return null;
-        var candidates = found.Where(d => d.Serial == previous.Serial).Take(2).ToArray();
-        return candidates is [{ State: "device" } match] && match.Model == previous.Model ? match : null;
+        var match = ReadyDevice(previous.Serial, found as IReadOnlyList<Device> ?? found.ToArray());
+        return match?.Model == previous.Model ? match : null;
     }
     public static bool PrivateEndpoint(string address)
     {
@@ -138,21 +138,27 @@ public sealed partial class Adb(string? executable = null)
         if (!PrivateEndpoint(address) || !Regex.IsMatch(pin, @"\A[0-9]{6}\z"))
             throw new LinkException("Use private IPv4:port and the six-digit pairing code.");
         var msg = Encoding.UTF8.GetString(await Run(Executable, ["pair", address], ct, 25, pin));
-        if (!msg.Contains("Successfully paired"))
+        ct.ThrowIfCancellationRequested();
+        // ADB writes its PIN prompt to stdout even when the code is supplied on stdin.
+        if (!Regex.IsMatch(msg.Trim(), @"\A(?:Enter pairing code:\s*)?Successfully paired to " +
+            Regex.Escape(address) + @"(?: \[guid=[a-zA-Z0-9._-]{1,192}\])?\z", RegexOptions.CultureInvariant))
             throw new LinkException("Pairing failed. Check code and pairing port.");
     }
     public async Task Connect(string address, CancellationToken ct = default)
     {
         if (!PrivateEndpoint(address))
             throw new LinkException("Use private IPv4:port.");
-        if (!(await Host(ct, "connect", address)).Contains("connected to "))
+        var reply = await Host(ct, "connect", address);
+        if (reply != "connected to " + address && reply != "already connected to " + address)
             throw new LinkException("Check the connection port on the Wireless debugging page.");
+        await ConfirmWireless(address, ct);
     }
     public async Task<Phone> Select(string serial, CancellationToken ct = default)
     {
-        var d = (await Devices(ct)).SingleOrDefault(x => x.Serial == serial);
-        if (d is null || d.State != "device" || !long.TryParse(d.Transport, out var id) || id <= 0)
-            throw new LinkException("Device missing, unauthorized or offline. Accept USB debugging and reconnect.");
+        var d = ReadyDevice(serial, await Devices(ct));
+        if (d == null)
+            throw new LinkException(IsWireless(serial) ? WirelessNotReady :
+                "Device missing, unauthorized or offline. Accept USB debugging and reconnect.");
         return new Phone(this, d);
     }
 }

@@ -1,6 +1,8 @@
 using DroidLink;
 using System.Text.Json;
 
+if (WirelessChecks.Respond(args)) return;
+
 int count = 0;
 void Check(bool ok, string label)
 {
@@ -37,6 +39,7 @@ Check(Adb.ReturningDevice(previous, [returned with { Model = "Other" }]) == null
 Check(Adb.ReturningDevice(previous, [returned with { State = "unauthorized" }]) == null, "no unauthorized reconnect");
 var lan = previous with { Serial = "10.1.1.2:38999" };
 Check(Adb.ReturningDevice(lan, [lan]) == null, "never trust a returning LAN address");
+await WirelessChecks.Run(Check);
 var xml = """<?xml version="1.0"?><hierarchy><node package="org.droidlink.demo" bounds="[4,6][8,10]" text="ok" content-desc="target"/><node package="org.droidlink.demo" password="true" bounds="[1,1][3,3]"/><node package="com.android.systemui" bounds="[1,1][3,3]"/></hierarchy>""";
 var els = Phone.ParseUi(xml, Phone.Demo);
 Check(els.Count == 1 && els[0].X == 6 && els[0].Y == 8, "filter foreign nodes and passwords");

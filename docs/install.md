@@ -18,6 +18,10 @@ Use an isolated Android device or emulator. On Android, open Settings → About 
 
 Use Android 11+ on a trusted private network. Enable Wireless debugging, open its pairing-code dialog and enter the private IPv4 address with the pairing port and six-digit code under Setup guide. After pairing, return to Android's Wireless debugging main screen. Enter its IP and **connection** port, which is usually different. DROIDLINK accepts RFC1918 IPv4 addresses with ports 1024–65535. Keep the ports private. Never expose ADB on the internet. Android may remember a paired computer. Forget it on the phone and turn off debugging when finished.
 
+In the current source build, **Connect** checks for one ready transport at the exact IP and port before reporting success. It briefly rechecks the local ADB list while that endpoint is missing or offline. It neither resends the code nor repeats the connection request. Pairing alone is **not** a DROIDLINK session.
+
+If Wi-Fi drops, access ends even if Android remembers the computer. Check the current connection port on the phone, reconnect if needed, verify the device in **Devices** and explicitly start a new session. DROIDLINK does not restore wireless selections or permissions. [Troubleshooting](help.md).
+
 ## First app
 
 Select a device, then Developer → Select APK. Verify the path and hash and confirm installation of the demo. In Devices, reload apps and start a local session for org.droidlink.demo. Open the app and start preview. Follow [the manual](manual.md). Mobile is optional.
