@@ -21,6 +21,7 @@ public partial class MainWindow
         var packages = await p.Apps(ct);
         ct.ThrowIfCancellationRequested();
         phone = p;
+        wirelessRecovery = false;
         info = data;
         apps = packages;
         selectedApp = apps.Contains(Phone.Demo) ? Phone.Demo : "";
@@ -45,6 +46,10 @@ public partial class MainWindow
     UIElement DevicesView()
     {
         var list = Stack(Kicker("01    /    " + L("CONNECTIONS", "VERBINDUNGEN")), H(L("Your devices", "Deine Geräte")));
+        if (wirelessRecovery)
+            list.Children.Add(Stack(H(L("Wi-Fi session ended", "WLAN-Sitzung beendet")),
+                Note(L("If your device is missing, check its current IP and port and reconnect in Setup. Verify the device, select it and start a new session.",
+                    "Gerät fehlt? Aktuelle IP und Port prüfen und in der Einrichtung erneut verbinden. Gerät prüfen, auswählen und eine neue Sitzung starten."))));
         if (adb == null || devices.Count == 0)
         {
             list.Children.Add(Note(adb == null ? L("Connect Android with Google's free Platform Tools.", "Für die Verbindung werden die kostenlosen Platform Tools von Google benötigt.") :
@@ -54,14 +59,17 @@ public partial class MainWindow
         foreach (var d in devices)
         {
             var active = d == phone?.Device;
+            var ready = Adb.ReadyDevice(d.Serial, devices) == d;
             var state = d.State switch
             {
+                "device" when !ready => L("Unclear connection • refresh", "Verbindung unklar • aktualisieren"),
                 "device" => active ? L("Selected", "Ausgewählt") : L("Ready", "Bereit"),
+                "unauthorized" when Adb.IsWireless(d.Serial) => L("Check wireless approval on Android", "WLAN-Freigabe auf Android prüfen"),
                 "unauthorized" => L("Allow USB debugging on the device", "USB-Debugging auf dem Gerät erlauben"),
                 _ => L("Offline • reconnect", "Offline • neu verbinden")
             };
             var b = Do(d.Model, () => Choose(d));
-            b.IsEnabled = d.State == "device";
+            b.IsEnabled = ready;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Background = B(active ? "Tint" : "Paper");
             b.Margin = new(0, 0, 0, 10);
@@ -295,6 +303,7 @@ public partial class MainWindow
         devices = [];
         deviceState = selectedApp = "";
         apk = apkHash = null;
+        wirelessRecovery = false;
         SaveOptions(prefs with { AdbPath = path });
         SetupAdb();
         Navigate("devices");

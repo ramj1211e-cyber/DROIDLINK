@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     Adb? adb;
     Phone? phone;
     Device? reconnect;
+    bool wirelessRecovery;
     Session? session;
     string selectedApp = "", page = "devices", deviceState = "", mobileNonce = "";
     Info? info;
@@ -116,6 +117,10 @@ public partial class MainWindow : Window
             "Use private IPv4:port." => "Private IPv4-Adresse mit Port eingeben.",
             "Pairing failed. Check code and pairing port." => "Kopplung fehlgeschlagen. Neuen Code und Kopplungsport prüfen.",
             "Check the connection port on the Wireless debugging page." => "Verbindungsport auf der Seite „Debugging über WLAN“ prüfen.",
+            "Wi-Fi device not ready. Check the current address and port, then reconnect and select it again." =>
+                "WLAN-Gerät nicht bereit. Aktuelle Adresse und Port prüfen, erneut verbinden und Gerät auswählen.",
+            "Wi-Fi authorization required. Verify the computer on Android before reconnecting." =>
+                "WLAN-Freigabe fehlt. Computer auf Android prüfen und anschließend erneut verbinden.",
             "Android command timed out." => "Android antwortet nicht. Gerät und Verbindung prüfen.",
             "Android command failed. Check connection, permissions and device state." => "Android-Befehl fehlgeschlagen. Verbindung, Freigaben und Gerätestatus prüfen.",
             "Device missing, unauthorized or offline. Accept USB debugging and reconnect." => "Gerät fehlt, ist gesperrt oder offline. USB-Debugging erlauben und neu verbinden.",
@@ -266,7 +271,8 @@ public partial class MainWindow : Window
     }
     void LostConnection()
     {
-        reconnect = prefs.Reconnect ? phone?.Device : null;
+        wirelessRecovery = phone != null && Adb.IsWireless(phone.Device.Serial);
+        reconnect = prefs.Reconnect && !wirelessRecovery ? phone?.Device : null;
         Revoke();
         phone = null;
         info = null;
@@ -311,7 +317,7 @@ public partial class MainWindow : Window
             if (client != adb || life.IsCancellationRequested)
                 return;
             devices = found;
-            if (phone != null && !found.Contains(phone.Device))
+            if (phone != null && Adb.ReadyDevice(phone.Device.Serial, found) != phone.Device)
                 LostConnection();
             if (prefs.Reconnect && phone == null && reconnect is { } known && pending == null
                 && Adb.ReturningDevice(known, found) is { } returned)

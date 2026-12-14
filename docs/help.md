@@ -8,6 +8,8 @@
 
 **Wireless pairing succeeds but the connection fails.** Pairing and connection ports differ. Re-read the main Wireless debugging screen. Check that both devices are on the same private LAN. Guest networks may isolate clients. Use USB when pairing is unavailable.
 
+**Wi-Fi appears connected but DROIDLINK says it is not ready.** Check the exact IP and connection port on the phone. A different port, an offline or unauthorized row, ambiguous transport IDs or only an mDNS name cannot confirm that endpoint. DROIDLINK checks the local device list up to five times within a five-second verification window; it does not scan your network or repeat pairing. Open **Devices**, refresh and verify the intended test device before selecting it. Never grant access based on a remembered IP alone.
+
 **No UI or unexpected foreground.** Inspect the phone. A lock, keyboard overlay, permission dialog, another window or an app transition can block access. Resolve it yourself. UI Automator needs an accessible, stable screen. A protected surface may appear blank. DROIDLINK does not bypass this.
 
 **Text fails.** Tap a visible, non-password EditText first. Use ASCII test data. Some OEMs restrict input injection. Do not disable device protection for a test.
