@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -5,6 +6,10 @@ using DroidLink;
 
 internal static class Mcp
 {
+    // Keep prerelease names, but do not expose source revision/build metadata to clients.
+    static readonly string ServerVersion = typeof(Mcp).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? typeof(Mcp).Assembly.GetName().Version!.ToString(3);
     static object Text(string text) => new { type = "text", text };
     static readonly object Empty = new { type = "object", properties = new { }, additionalProperties = false };
     public static readonly object[] Tools = [
@@ -221,7 +226,7 @@ internal static class Mcp
                             serverInfo = new
                             {
                                 name = "droidlink",
-                                version = "0.1.1"
+                                version = ServerVersion
                             },
                             capabilities = new
                             {
