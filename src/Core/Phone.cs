@@ -50,9 +50,16 @@ public sealed partial class Phone
             .Split('\n', StringSplitOptions.TrimEntries).Contains("package:" + app))
             throw new DeniedException("Select an installed user application.");
     }
-    public async Task<Info> Details(CancellationToken ct = default) => new(Device.Model,
-        await Shell(ct, "getprop", "ro.build.version.release"), await Shell(ct, "getprop", "ro.build.version.sdk"),
-        await Shell(ct, "wm", "size"), Regex.Match(await Shell(ct, "dumpsys", "battery"), @"level:\s*(\d+)").Groups[1].Value + "%");
+    public async Task<Info> Details(CancellationToken ct = default)
+    {
+        // A server restart can reassign the selected transport before or during this read.
+        await VerifyTransport(ct);
+        var info = new Info(Device.Model,
+            await Shell(ct, "getprop", "ro.build.version.release"), await Shell(ct, "getprop", "ro.build.version.sdk"),
+            await Shell(ct, "wm", "size"), Regex.Match(await Shell(ct, "dumpsys", "battery"), @"level:\s*(\d+)").Groups[1].Value + "%");
+        await VerifyTransport(ct);
+        return info;
+    }
     public static string Focus(string windows)
     {
         if (Regex.IsMatch(windows, @"(?:mShowingLockscreen|mDreamingLockscreen|isStatusBarKeyguard|mKeyguardShowing)=true"))
