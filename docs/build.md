@@ -18,6 +18,8 @@ dotnet run --project src/Desktop
 
 Android builds compile the Java activities, dex with D8 and package via [AAPT2](https://developer.android.com/tools/aapt2), zipalign and [apksigner](https://developer.android.com/tools/apksigner). The script creates a local test-only JKS under artifacts. The conventional public test password offers no confidentiality. Never use this key for production. The APKs are offline fixtures and use local test signing. A new key changes signatures and SHA-256. Do not commit the key. A rebuild with a different key needs a fresh test device or user-managed removal of the old test app.
 
+[Check offline registration reports](report-acceptance.md) with synthetic fixtures or two independent demo runs. The guide separates MCP connectivity from verified Android tool calls.
+
 ## Dedicated emulator only
 
 Create an isolated Android Studio emulator, start it fully and check `adb devices -l`. Replace the serial below. The test deliberately crashes and restarts **org.droidlink.demo**. Close other desktop instances during the pipe test. Start with a clean emulator without personal data.
