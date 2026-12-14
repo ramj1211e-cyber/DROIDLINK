@@ -6,7 +6,20 @@ namespace DroidLink.Desktop;
 public partial class MainWindow
 {
     CancellationTokenSource? preview;
-    bool live, recording;
+    bool live;
+    CancellationTokenSource? recordingScope;
+    bool recording
+    {
+        get => recordingScope != null;
+        set
+        {
+            if (value == recording) return;
+            var old = recordingScope;
+            recordingScope = value ? new() : null;
+            old?.Cancel();
+            old?.Dispose();
+        }
+    }
     Process? mirror;
     Image? display;
     TextBlock? feed;
@@ -25,11 +38,14 @@ public partial class MainWindow
         img.Freeze();
         return img;
     }
-    async Task Manual(Step step)
+    async Task Manual(Step step, Session? expected = null)
     {
+        if (expected != null && (session != expected || !expected.Active))
+            return;
         var s = Current;
-        var result = await s.Execute(step, Origin.Manual);
-        if (s != session)
+        var recordingAtStart = recordingScope;
+        var result = await s.Execute(step, Origin.Manual, recordingAtStart?.Token ?? default);
+        if (s != session || recordingAtStart != recordingScope)
             return;
         if (recording)
         {
@@ -40,6 +56,12 @@ public partial class MainWindow
             }
             steps.Add(step);
             workflowApp = s.App;
+            if (step is { Op: "tap", Target: { } selector } && !selector.StartsWith("id:", StringComparison.Ordinal))
+            {
+                Notify($"●  {steps.Count}    " + L("Recorded a label or text. Check it after changing the app language.",
+                    "Beschriftung oder Text aufgenommen. Nach einem Sprachwechsel in der App prüfen."));
+                return;
+            }
         }
         Notify((recording ? $"●  {steps.Count}    " : "") + result.Message);
     }
@@ -88,6 +110,19 @@ public partial class MainWindow
             return null;
         return new Point(Math.Floor(p.X * img.PixelWidth / display.ActualWidth), Math.Floor(p.Y * img.PixelHeight / display.ActualHeight));
     }
+    // A coordinate review is valid only for the same visible nodes, including duplicates.
+    // Reordering the XML alone does not change the screen.
+    static bool SameView(List<Element> before, List<Element> after)
+    {
+        if (before.Count != after.Count) return false;
+        var counts = before.CountBy(n => n).ToDictionary();
+        foreach (var n in after)
+        {
+            if (!counts.TryGetValue(n, out int count) || count == 0) return false;
+            counts[n] = count - 1;
+        }
+        return true;
+    }
     async Task Gesture(Point from, Point to, int delay)
     {
         if ((to - from).Length > 14)
@@ -95,18 +130,29 @@ public partial class MainWindow
             await Manual(new("swipe", Points: [(int)from.X, (int)from.Y, (int)to.X, (int)to.Y], Ms: Math.Clamp(delay, 80, 2500)));
             return;
         }
-        if (recording)
+        if (recordingScope is { } currentRecording)
         {
-            var tree = (await Current.Execute(new("inspect"), Origin.Manual)).Nodes!;
-            var hit = tree.Where(n => n.Clickable && n.Left <= to.X && to.X < n.Right && n.Top <= to.Y && to.Y < n.Bottom)
-                .OrderBy(n => (long)(n.Right - n.Left) * (n.Bottom - n.Top)).FirstOrDefault();
-            if (hit != null && Step.Prefer(tree, hit) is { } target)
+            var original = Current;
+            using var review = CancellationTokenSource.CreateLinkedTokenSource(original.Token, currentRecording.Token, preview?.Token ?? default);
+            async Task<List<Element>> Inspect() => (await original.Execute(new("inspect"), Origin.Manual, review.Token)).Nodes!;
+            var tree = await Inspect();
+            review.Token.ThrowIfCancellationRequested();
+            if (Step.PreferTap(tree, to.X, to.Y) is { } target)
             {
-                await Manual(new("tap", target));
+                await Manual(new("tap", target), original);
                 return;
             }
-            if (!await Ask(L("Record a coordinate?", "Koordinate aufnehmen?"), L("No unique selector. Check the same screen is still visible.", "Kein eindeutiger Selektor. Prüfen, ob die Ansicht unverändert ist."), Current.Token))
+            if (!await Ask(L("Record a coordinate?", "Koordinate aufnehmen?"),
+                L($"No clear tap target at ({to.X}, {to.Y}). Check the screen. A fixed point may hit a different control after layout changes.",
+                  $"Kein eindeutiges Tippziel bei ({to.X}, {to.Y}). Ansicht prüfen. Nach Layoutänderungen kann dieser Punkt ein anderes Element treffen."), review.Token))
                 return;
+            var fresh = await Inspect();
+            review.Token.ThrowIfCancellationRequested();
+            if (!SameView(tree, fresh))
+                throw new LinkException(L("Screen changed. Nothing tapped. Check the preview and try again.",
+                    "Ansicht geändert. Nichts angetippt. Vorschau prüfen und erneut versuchen."));
+            await Manual(new("tap", Points: [(int)to.X, (int)to.Y]), original);
+            return;
         }
         await Manual(new("tap", Points: [(int)to.X, (int)to.Y]));
     }
@@ -199,10 +245,20 @@ public partial class MainWindow
         text.KeyDown += async (_, e) => { if (e.Key == Key.Enter) await Safe(Type); };
         previewButton = stream;
         var items = List(152);
+        var tap = Do(L("Tap element", "Element antippen"), () => Manual(new("tap", items.SelectedItem as string)));
+        tap.IsEnabled = false;
+        items.SelectionChanged += (_, _) => tap.IsEnabled = items.SelectedItem is string;
         async Task Inspect()
         {
-            nodes = (await Current.Execute(new("inspect"), Origin.Manual)).Nodes!;
-            items.ItemsSource = nodes.Where(x => x.Clickable).Select(x => Step.Prefer(nodes, x)).Where(x => x != null).ToArray();
+            items.ItemsSource = null;
+            var original = Current;
+            var tree = (await original.Execute(new("inspect"), Origin.Manual)).Nodes!;
+            if (original != session || !original.Active || source != display || page != "control") return;
+            nodes = tree;
+            items.ItemsSource = nodes.Select(n => Step.PreferTap(nodes, n)).OfType<string>().Order(StringComparer.Ordinal).ToArray();
+            if (items.Items.Count == 0)
+                Notify(L("No unique, unobstructed tap targets. Check the preview.",
+                    "Keine eindeutigen, frei antippbaren Ziele. Vorschau prüfen."));
         }
         Button? rec = null;
         string RecordTitle() => recording ? L("■  Finish recording", "■  Aufnahme beenden") : L("●  Record steps", "●  Schritte aufnehmen");
@@ -226,7 +282,7 @@ public partial class MainWindow
                    "Livebild anklicken oder ziehen. Vor Testtext ein Textfeld auf Android auswählen.")), text,
                 Row(Do(L("Send text", "Text eingeben"), Type), inspectButton)),
             Card(Kicker(L("TAP BY SELECTOR", "PER SELEKTOR TIPPEN")), items, Row(
-                Do(L("Tap element", "Element antippen"), () => Manual(new("tap", items.SelectedItem as string))), Btn(L("Edit steps", "Bearbeiten"), () => Navigate("automate")))),
+                tap, Btn(L("Edit steps", "Bearbeiten"), () => Navigate("automate")))),
             Card(H("scrcpy"), Note(L("Manual, device-wide view. Hide notifications before recording.", "Manuelle Geräteansicht. Vor Aufnahme Benachrichtigungen ausblenden.")),
                 Row(Do(L("Mirror", "Spiegeln"), () => Mirror(false)), Do(L("Record video", "Video aufnehmen"), () => Mirror(true)),
                     Btn(L("End", "Beenden"), StopMirror))))), 1.45);

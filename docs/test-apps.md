@@ -17,8 +17,10 @@ Start with the [local toolchain](build.md), a newly created, empty Android SDK A
    adb -s emulator-5580 shell am start -W -n org.example.counter.droidlinktest/.Counter
    ```
    The initial state is **Items: 0**. Keep the Activity in the foreground. The counter uses only in-memory test values. The package is intentionally test-only, so installation requires the SDK's `-t` switch. A regular install request from an agent cannot install it.
-4. Build and launch the current Desktop source (`dotnet run --project src/Desktop`). Use the [local MCP bridge](agents.md) with one trusted client. Select the emulator and the Counter package in **Devices** and start a local session. In **Autonomy**, tick the developer test plan and isolation confirmations. Keep a five-minute limit and an action budget of at least five. Choose **Review limits**, select the same local APK and verify the device, package, SHA-256 and **all** listed steps. The budget is reduced to the exact plan length. Decline if anything is unfamiliar.
-5. The client can read `devices` and use `act` with the exact `grant.steps` in order. Example instruction:
+4. Build both components (`pwsh ./scripts/check.ps1`) and start Desktop (`dotnet run -c Release --project src/Desktop`). Use the [local MCP bridge](agents.md) from this build (`src/Cli/bin/Release/net10.0/droidlink.exe mcp`), not an installed 0.1.1 bridge. Start a local session for the emulator and Counter under **Devices**. Do not grant general agent access.
+5. In your trusted MCP client, call `devices` once. The no-grant response is expected. Copy the **MCP connection** label (three groups of four characters) from the tool result. Leave this client open. In **Autonomy**, tick the developer test plan and isolation confirmations and enter that label. A label only helps you select the live connection locally. It is not a token and is never an MCP argument.
+6. Keep a five-minute limit and an action budget of at least five. Choose **Review limits**, select the same local APK and verify the connection, device, package, SHA-256 and **all** listed steps. The budget is reduced to the exact plan length. Decline if anything is unfamiliar.
+7. Only the chosen connection can now read `devices` and use `act` with the exact `grant.steps` in order. Example instruction:
 
    > Use only DROIDLINK. Read the granted developer test plan. Verify that it contains only the approved sequence: assert empty, increment, assert added, reset, assert cleared. Call act once per listed step in order. Never send text, coordinates, inspect, screenshots or retries. Stop if anything differs.
 
@@ -35,9 +37,9 @@ The label on the two buttons is stable, independent of the visible text. The fin
 
 ## Failure behavior and verification
 
-The grant is single-use, tied to the selected emulator, Android boot, app and APK digest. Each step is checked against the immutable plan. Unexpected input, API changes that prevent verification, a stale state, a mobile veto, disconnection or expiry stop the run. The app must already be in the foreground. The agent gets a success/failure status, not screenshots, logs or raw UI data. A cancellation cannot undo an action already delivered.
+The grant is single-use, tied to one live MCP connection, the selected emulator, Android boot, app and APK digest. Closing the bridge, revoking the session or reaching the time limit ends access. Another connection cannot read the plan, spend its budget or take it over. Restarting the bridge requires a fresh review. This identifies a connection, not a model or the person using it: do not share one stdio process between agents. Each step is checked against the immutable plan. Unexpected input, API changes that prevent verification, a stale state, a mobile veto, disconnection or expiry stop the run. The app must already be in the foreground. The agent gets a success/failure status, not screenshots, logs or raw UI data. A cancellation cannot undo an action already delivered.
 
-For the supplied Counter only, a developer can instead run the broker checks directly on a fresh instance at its initial state, without a desktop client or model. The test harness calls the broker in-process; it does not serve a new grant to local clients.
+The default checks run two synthetic MCP clients through the CLI stdio handler, an isolated named pipe and offline Counter fixtures, with no Android SDK or phone required. For the supplied Counter only, a developer can additionally run the broker checks on a fresh instance at its initial state, without a desktop client or model. That check uses its own private test pipe, not the live Desktop endpoint.
 
 ```powershell
 pwsh ./scripts/check.ps1

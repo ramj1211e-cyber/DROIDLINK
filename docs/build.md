@@ -6,7 +6,7 @@ Run commands in PowerShell 7.2+ from a short trusted checkout on Windows x64. No
 
 - Git and a serviced .NET 10 SDK with desktop targeting packs. The development run used SDK 10.0.300. global.json allows a newer .NET 10 feature band. Use an identical SDK and runtime pack for comparisons.
 - JDK 17 and Android SDK Platform 36, Build Tools 36.0.0, current Platform Tools. Use Android Studio SDK Manager and review Google's terms. Point JAVA_HOME and ANDROID_HOME to the respective roots. Put platform-tools on PATH for device tests.
-- For MSI only, [WiX 3.14.1 binaries](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm), archive wix314-binaries.zip, SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ffa3d31`. Extract into an isolated folder and set WIX_BIN to that folder. This is a legacy, build-only tool. Do not load untrusted installer projects.
+- For MSI only, [WiX 3.14.1 binaries](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm), archive wix314-binaries.zip, SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. This matches the same archive pinned by [WireGuard](https://git.zx2c4.com/wireguard-windows/tree/installer/build.bat) and [Tauri](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/msi/mod.rs), not a publisher signature. Extract into an isolated folder and set WIX_BIN to that folder. This is a legacy, build-only tool. Do not load untrusted installer projects.
 - Optional Node 22+ and Codex CLI for the actual client test. CODEX_BIN must point to a native executable where the codex command is a shell shim. Optional scrcpy from its upstream releases.
 
 ```powershell
@@ -17,6 +17,8 @@ dotnet run --project src/Desktop
 ```
 
 Android builds compile the Java activities, dex with D8 and package via [AAPT2](https://developer.android.com/tools/aapt2), zipalign and [apksigner](https://developer.android.com/tools/apksigner). The script creates a local test-only JKS under artifacts. The conventional public test password offers no confidentiality. Never use this key for production. The APKs are offline fixtures and use local test signing. A new key changes signatures and SHA-256. Do not commit the key. A rebuild with a different key needs a fresh test device or user-managed removal of the old test app.
+
+[Check offline registration reports](report-acceptance.md) with synthetic fixtures or two independent demo runs. The guide separates MCP connectivity from verified Android tool calls.
 
 ## Dedicated emulator only
 

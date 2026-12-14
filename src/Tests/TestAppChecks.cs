@@ -32,6 +32,7 @@ internal static class TestAppChecks
         try
         {
             var plan = await Read(valid);
+            await ClientConsentChecks.Run(plan, check);
             Step[] expected = [new("assert", Start), new("tap", Increment), new("assert", Added), new("tap", Reset), new("assert", Cleared)];
             check(plan.Steps.SequenceEqual(expected), "developer QA: exact ordered plan from a hash-checked APK");
             using var agentSteps = JsonDocument.Parse(Wire.Encode(plan.AgentSteps));
@@ -100,13 +101,21 @@ internal static class TestAppChecks
         var plan = await TestAppPlan.Read(Path.GetFullPath(apk), App, await Phone.Digest(apk));
         Step[] expected = [new("assert", Start), new("tap", Increment), new("assert", Added), new("tap", Reset), new("assert", Cleared)];
         if (!plan.Steps.SequenceEqual(expected)) throw new DeniedException("Use the bundled offline Counter test.");
-        Task<AutonomyGrant> Prepare() => AutonomyGrant.PrepareTestApp(phone, plan, 5, 20);
+        await using var host = new ClientConsentChecks.IsolatedBroker();
+        using var link = host.Server.CreateClient();
+        var client = host.Select((await link.Ask(new("devices"), CancellationToken.None)).Error!);
+        Task<AutonomyGrant> Prepare() => AutonomyGrant.PrepareTestApp(phone, plan, 5, 20, client);
+        Task<Reply> Ask(Session target, Request request)
+        {
+            host.Current = target;
+            return link.Ask(request, CancellationToken.None);
+        }
         Session Bind(AutonomyGrant grant, Func<CancellationToken, Task<bool>>? mobile = null) =>
             new(phone, App, grant.Operations, TimeSpan.FromMinutes(5), autonomy: grant, mobile: mobile);
         var initial = await Prepare();
         using var session = Bind(initial);
         await session.CheckAutonomy();
-        var scope = await Broker.Dispatch(session, new("devices"), session.Token);
+        var scope = await Ask(session, new("devices"));
         check(scope.Result?.Message.Contains("\"steps\":") == true && initial.Maximum == expected.Length,
             "QA emulator: exposes reviewed sequence and clamps budget to plan length");
         try { using var replayed = Bind(initial); throw new Exception("Reused grant"); }
@@ -121,27 +130,27 @@ internal static class TestAppChecks
         catch (DeniedException) { check(true, "QA emulator: cannot substitute another target object"); }
         using var expired = new Session(phone, App, bound.Operations, TimeSpan.FromMilliseconds(10), autonomy: bound);
         await Task.Delay(150);
-        check(!expired.Active && (await Broker.Dispatch(expired, new("devices"), CancellationToken.None)).Error != null,
+        check(!expired.Active && (await Ask(expired, new("devices"))).Error != null,
             "QA emulator: expires without agent input");
         using var denied = Bind(await Prepare());
-        var reply = await Broker.Dispatch(denied, new("act", expected[1]), CancellationToken.None);
+        var reply = await Ask(denied, new("act", expected[1]));
         check(reply.Error != null && !denied.Active && denied.Used == 0, "QA emulator: out-of-order action revokes without dispatch");
         using var noInstall = Bind(await Prepare());
-        check((await Broker.Dispatch(noInstall, new("install"), CancellationToken.None)).Error != null && !noInstall.Active,
+        check((await Ask(noInstall, new("install"))).Error != null && !noInstall.Active,
             "QA emulator: installation request revokes the grant");
         using var veto = Bind(await Prepare(), _ => Task.FromResult(false));
-        var stopped = await Broker.Dispatch(veto, new("act", expected[0]), CancellationToken.None);
+        var stopped = await Ask(veto, new("act", expected[0]));
         check(stopped.Error != null && !veto.Active, "QA emulator: mobile veto revokes the grant");
         foreach (var step in expected)
         {
-            var result = await Broker.Dispatch(session, new("act", step), CancellationToken.None);
+            var result = await Ask(session, new("act", step));
             if (result.Error != null) throw new Exception($"QA step {session.Used}: {result.Error}");
             check(result.Result is { Nodes: null, Image: null, Diagnostic: null } &&
                 result.Result.Message is "Approved test step passed." or "Approved test plan completed.",
                 $"QA emulator: step {session.Used} completed without raw data");
         }
         check(!session.Active && session.Used == expected.Length &&
-            (await Broker.Dispatch(session, new("act", expected[0]), CancellationToken.None)).Error != null,
+            (await Ask(session, new("act", expected[0]))).Error != null,
             "QA emulator: automatic revocation after final assertion");
         using var stale = Bind(await Prepare());
         try { await stale.CheckAutonomy(); throw new Exception("Accepted stale final state"); }

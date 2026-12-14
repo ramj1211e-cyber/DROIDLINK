@@ -23,6 +23,8 @@ const [bad,prior,init,list,op,text,path,unknown,oversized,unknownTool,ping]=resu
 assert.equal(bad.error.code,-32700);
 assert.equal(prior.error.code,-32002);
 assert.equal(init.result.protocolVersion,'2025-11-25');
+assert.match(init.result.serverInfo.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
+if (process.argv[3]) assert.equal(init.result.serverInfo.version, process.argv[3]);
 assert.deepEqual(list.result.tools.map(tool=>tool.name),['devices','apps','install','act']);
 assert.ok([op,text,path].every(x=>x.result.isError));
 assert.equal(unknown.error.code,-32601);

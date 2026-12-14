@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Prefer an unambiguous nested control when recording a tap; ask before using coordinates when controls overlap or share selectors. Reject obstructed selector centers during recording and replay. Recheck the UI before recording a reviewed coordinate and discard pending taps when the recording or session ends.
+
 ## 0.1.1 — 2026-12-14 · Test a form with Codex
 
 - Add a time and action budget for one APK on one isolated device. Only the pinned offline demo permits autonomous input. Custom test apps support presence checks for approved markers.

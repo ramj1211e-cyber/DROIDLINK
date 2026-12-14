@@ -1,4 +1,5 @@
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 
 namespace DroidLink.Desktop;
 
@@ -193,17 +194,33 @@ public partial class MainWindow
         layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
         // Keep the live controls in place: reflow must not reset focus or a partially filled form.
-        layout.SizeChanged += (_, e) =>
+        void Reflow(object sender, SizeChangedEventArgs e)
         {
-            bool narrow = e.NewSize.Width < 720;
+            bool narrow = layout.ActualWidth < 720;
             Grid.SetColumnSpan(cable, narrow ? 3 : 1);
             Grid.SetColumn(wireless, narrow ? 0 : 2);
             Grid.SetColumnSpan(wireless, narrow ? 3 : 1);
             Grid.SetRow(wireless, narrow ? 1 : 0);
-        };
+
+            // Expose the resulting scale and flow; don't announce every pixel of a resize.
+            var percent = zoom.IsChecked == true ? 135 : 100;
+            var state = narrow
+                ? L($"Guide: {percent}%, one column.", $"Anleitung: {percent} %, eine Spalte.")
+                : L($"Guide: {percent}%, two columns.", $"Anleitung: {percent} %, zwei Spalten.");
+            var previous = AutomationProperties.GetItemStatus(zoom);
+            if (state == previous) return;
+            AutomationProperties.SetItemStatus(zoom, state);
+            if (!string.IsNullOrEmpty(previous))
+                UIElementAutomationPeer.FromElement(zoom)?.RaiseNotificationEvent(AutomationNotificationKind.Other,
+                    AutomationNotificationProcessing.MostRecent, state, "Guide.Layout");
+        }
+        // A simultaneous zoom and resize can leave the unscaled grid size unchanged.
+        var content = Stack(zoom, layout);
+        layout.SizeChanged += Reflow;
+        content.SizeChanged += Reflow;
         zoom.Checked += (_, _) => layout.LayoutTransform = new ScaleTransform(1.35, 1.35);
         zoom.Unchecked += (_, _) => layout.LayoutTransform = Transform.Identity;
-        return Scroll(Stack(zoom, layout));
+        return Scroll(content);
     }
     UIElement Locked() => Scroll(Stack(Card(H(L("No active session", "Keine aktive Sitzung")), Note(L("Choose a device and app first.", "Zuerst Gerät und App wählen.")),
         Btn(L("Choose device", "Gerät auswählen"), () => Navigate("devices"), true))));

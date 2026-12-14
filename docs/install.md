@@ -20,7 +20,7 @@ Use Android 11+ on a trusted private network. Enable Wireless debugging, open it
 
 In the current source build, **Connect** checks for one ready transport at the exact IP and port before reporting success. It briefly rechecks the local ADB list while that endpoint is missing or offline. It neither resends the code nor repeats the connection request. Pairing alone is **not** a DROIDLINK session.
 
-If Wi-Fi drops, access ends even if Android remembers the computer. Check the current connection port on the phone, reconnect if needed, verify the device in **Devices** and explicitly start a new session. DROIDLINK does not restore wireless selections or permissions. [Troubleshooting](help.md).
+If Wi-Fi drops, access ends even if Android remembers the computer. Check the current connection port on the phone, reconnect if needed, verify the device in **Devices** and explicitly start a new session. DROIDLINK does not restore wireless selections or permissions. [Troubleshooting](help.md) · [Wireless recovery test matrix](wireless-hardware-matrix.md).
 
 ## First app
 

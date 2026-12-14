@@ -10,7 +10,7 @@ For high-rate manual control install a trusted [scrcpy](https://github.com/Genym
 
 ## Automations
 
-Start with New in Automations. Open Live control, start preview and press Record steps. Use the integrated controls. Successful actions append to the current plan. Inspect and tap by selector when available. A recorded click looks up the smallest containing clickable node. The recorder asks before substituting a coordinate. Never type secrets. Finish recording to edit steps, add assertions and save. Local copies appear under Community. Import never starts execution. See [workflow semantics](workflows.md).
+Start with New in Automations. Open Live control, start preview and press Record steps. Use the integrated controls. Successful actions append to the current plan. Inspect and tap by selector when available. The recorder checks both where you clicked and the center that a selector would tap. If a fixed coordinate is offered instead, deny it unless the point is safe on the current screen. Prefer stable IDs when testing in several languages. Never type secrets. Finish recording to edit steps, add assertions and save. Local copies appear under Community. Import never starts execution. See [workflow semantics](workflows.md).
 
 ## Developer
 

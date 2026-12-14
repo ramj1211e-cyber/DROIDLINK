@@ -1,7 +1,9 @@
 using DroidLink;
 using System.Text.Json;
 
+if (await ClientConsentChecks.Respond(args)) return;
 if (WirelessChecks.Respond(args)) return;
+if (SelectorChecks.Respond(args)) return;
 
 int count = 0;
 void Check(bool ok, string label)
@@ -45,6 +47,18 @@ var els = Phone.ParseUi(xml, Phone.Demo);
 Check(els.Count == 1 && els[0].X == 6 && els[0].Y == 8, "filter foreign nodes and passwords");
 Check(Step.Prefer(els, els[0]) == "label:target", "prefer semantic selector");
 Reject(() => Step.Find([els[0], els[0]], "text:ok"), "ambiguous target");
+var button = els[0] with { Id = "org.droidlink.demo:id/continue", Clickable = true };
+var parent = button with { Id = "parent", Left = 0, Top = 0, Right = 20, Bottom = 20 };
+var overlapping = button with { Id = "overlap", Left = 5, Top = 4, Right = 18, Bottom = 18 };
+Check(Step.PreferTap([parent, button], 6, 8) == "id:" + button.Id
+    && Step.PreferTap([button, parent], 6, 8) == "id:" + button.Id, "record nested tap with stable ID regardless of traversal order");
+Check(Step.PreferTap([button with { Text = "Weiter" }, parent], 6, 8) == "id:" + button.Id, "record the same ID after localization");
+Check(Step.PreferTap([button, overlapping], 6, 8) == null, "never guess between partially overlapping tap targets");
+Check(Step.PreferTap([button, button with { Id = "other" }], 6, 8) == null
+    && Step.PreferTap([button, button], 6, 8) == null, "never guess between equal tap targets");
+Check(Step.PreferTap([button, button with { Left = 18, Right = 20 }], 6, 8) == null, "never record a selector duplicated outside the tap region");
+Check(Step.PreferTap([button], button.Right, button.Bottom) == null, "exclude right and bottom edges from the tap region");
+await SelectorChecks.Run(Check, Reject);
 Reject(() => Phone.ParseUi(xml.Replace("<hierarchy>", "<!DOCTYPE test><hierarchy>"), Phone.Demo), "prohibit DTD");
 foreach (var s in new Step[]{new("shell"),new("tap"),new("tap",Points:[-1,2]),new("tap","id:x",Points:[0,1]),
     new("text",Value:"hello;ls"),new("text",Value:"%s"),new("tap","label:x",Retries:1),new("wait",Ms:30001),new("inspect",When:"x")})

@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     Info? info;
     IReadOnlyList<Device> devices = [];
     readonly CancellationTokenSource life = new();
+    readonly Broker.Server broker = new();
     CancellationTokenSource actions = new();
     readonly List<string> history = [];
     ListBox? journal;
@@ -66,7 +67,7 @@ public partial class MainWindow : Window
             timer.Start();
             try
             {
-                await Broker.Listen(OnRequest, life.Token);
+                await broker.Listen((client, req, ct) => OnRequest(req, ct, client), life.Token);
             }
             catch (OperationCanceledException) { }
             catch (Exception e) { Notify("MCP: " + e.Message); }
@@ -125,6 +126,10 @@ public partial class MainWindow : Window
             "Android command failed. Check connection, permissions and device state." => "Android-Befehl fehlgeschlagen. Verbindung, Freigaben und Gerätestatus prüfen.",
             "Device missing, unauthorized or offline. Accept USB debugging and reconnect." => "Gerät fehlt, ist gesperrt oder offline. USB-Debugging erlauben und neu verbinden.",
             "Expected element or text absent." => "Erwartetes Element oder Text fehlt.",
+            "Target absent." => "Ziel fehlt.",
+            "Element is not clickable." => "Element ist nicht antippbar.",
+            "Ambiguous selector. Choose a unique label or ID." => "Mehrdeutiger Selektor. Eindeutige Beschriftung oder ID wählen.",
+            "Tap center is ambiguous. Inspect the screen again." => "Tippziel in der Mitte nicht eindeutig. Ansicht erneut prüfen.",
             "Expected test screen missing." or "Unexpected registration state." => "Unerwartete Ansicht. Demo zurücksetzen und erneut starten.",
             "Use one test APK, 1–10 minutes and 1–40 actions." => "Eine Test-APK, 1–10 Minuten und 1–40 Aktionen angeben.",
             "Review 1–12 exact test IDs or label:droidlink.test. markers." => "1–12 genaue Test-IDs oder Merkmale mit label:droidlink.test. prüfen.",
@@ -215,13 +220,13 @@ public partial class MainWindow : Window
         $"{origin}   ·   {phone?.Device.Model}\n{selectedApp}\n\n{Wire.Encode(step, true)}\n\n" +
         L("Check the phone now. UI, images and logs may reach the agent's provider. Deny unexpected requests.",
           "Jetzt das Gerät prüfen. UI, Bilder und Logs können zum KI-Anbieter gelangen. Unerwartete Anfragen ablehnen."), ct);
-    async Task<Reply> OnRequest(Request req, CancellationToken ct)
+    async Task<Reply> OnRequest(Request req, CancellationToken ct, Broker.Connection? client = null)
     {
         if (!agents || session is not { Active: true } scope)
             return new(Error: "No active agent grant.");
         if (busyRun)
             return new(Error: "A local workflow is running.");
-        var reply = await Broker.Dispatch(scope, req, ct, allowInstall ? c => InstallSelected(c, Origin.Agent) : null);
+        var reply = await Broker.Dispatch(scope, req, ct, allowInstall ? c => InstallSelected(c, Origin.Agent) : null, client);
         if (reply.Result is { } result && (result.Image != null || result.Diagnostic != null || result.Nodes != null && scope.Autonomy == null))
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(scope.Token, ct);

@@ -29,7 +29,11 @@ UTF-8 JSON. Use the [schema](../schemas/workflow-v1.schema.json) for editor assi
 | screenshot | none | Save a full display PNG with local approval |
 | diagnose | none | Write app diagnostics, including available crash logs |
 
-Targets are exact case-sensitive strings with id:, label: (content description) or text:. Example: `id:org.example:id/continue`. Never insert shell commands. Coordinates range from 0 to 16384, origin top left. Prefer an ID or unique label to text and pixels. Ambiguous selectors fail. Text and accessibility trees are app-dependent.
+Targets are exact, case-sensitive strings. The recorder prefers a unique resource ID (`id:org.example:id/continue`), then a unique content description (`label:Continue`), then exact visible text (`text:Continue`). Labels and text may change with the app language. Check them before replay. Never insert shell commands.
+
+- **Record:** The clickable rectangles at your point must nest strictly. The same control must win at your click and at its center, where Android will receive the tap. **Inspect UI** omits ambiguous centers.
+- **Replay:** A saved selector is resolved again in the current layout. A unique ID can follow a moved button even after translation. A missing, duplicated, non-clickable or obstructed target fails the step. DROIDLINK does not guess another label, translate text or fall back to an old pixel.
+- **Coordinates:** If no reliable selector exists, the recorder asks before tapping a fixed point (0 to 16384, origin top left). It checks the filtered UI nodes again after approval. Reordering alone is fine. If nodes change, or the recording or session ends during review, the tap is discarded. Nodes do not capture every overlay or visual change, and the check and Android input are not atomic. A saved coordinate stays fixed even if the layout moves.
 
 Optional when is another selector. No match skips the step. Optional retries (0–3) applies only to inspect, assert, screenshot and diagnose. Attempts are separated by 350 ms. Side effects never auto-retry. Set continueOnError to true to proceed after a failure. The overall run still fails. A skipped step is not proof of success. Put an unconditional final assertion in every regression test.
 

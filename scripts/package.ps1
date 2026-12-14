@@ -1,22 +1,36 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([string]$Wix=$env:WIX_BIN, [switch]$SkipTests)
+param(
+    [string]$Wix=$env:WIX_BIN,
+    [switch]$SkipTests,
+    [ValidatePattern('\A[A-Za-z0-9][A-Za-z0-9-]{0,31}\z')][string]$Wix7Candidate
+)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/release-manifest.ps1"
 $root=Split-Path $PSScriptRoot
 Set-Location $root
 if(!$IsWindows){throw 'Windows x64 is required for MSI packaging.'}
-if(!$Wix -or !(Test-Path "$Wix/light.exe")){throw 'Set WIX_BIN to the WiX 3.14.1 binaries folder.'}
-$Wix=(Resolve-Path $Wix).Path
+if(!$Wix -or !(Test-Path -LiteralPath "$Wix/light.exe")){throw 'Set WIX_BIN to the WiX 3.14.1 binaries folder.'}
+$Wix=(Resolve-Path -LiteralPath $Wix).Path
 if(!(Test-Path (Join-Path $root '.git'))){throw 'Use a Git checkout with the public GitHub origin for official packages.'}
 $changes=git status --porcelain --untracked-files=normal
 if($LASTEXITCODE -or $changes){throw 'Use a clean checkout. Commit reviewed source changes before packaging.'}
 $revision=git rev-parse HEAD
 if($LASTEXITCODE -or !$revision){throw 'Cannot determine source revision.'}
-if(!$SkipTests){& "$PSScriptRoot/check.ps1"}
-$version='0.1.1'
+$version=Get-ReleaseVersion
+$downloads=Get-ReleaseFiles $version
 $runtime='10.0.16'
 $out="$root/artifacts/release"
 $build="$root/artifacts/pkg-$([guid]::NewGuid().ToString('N'))"
+if($Wix7Candidate){
+    # Never overwrite an earlier trial or the regular release when preparing the migration.
+    $build="$root/artifacts/candidate-$Wix7Candidate"
+    New-Item -ItemType Directory -Path $build | Out-Null
+    $out="$build/baseline"
+}elseif((Test-Path -LiteralPath $out) -and (Get-ChildItem -LiteralPath $out -Force | Select-Object -First 1)){
+    throw 'artifacts/release is not empty. Use a fresh checkout or an isolated -Wix7Candidate trial.'
+}
+if(!$SkipTests){& "$PSScriptRoot/check.ps1"}
 $payload="$build/app"
 New-Item $payload,$out -ItemType Directory -Force | Out-Null
 foreach($project in 'Desktop','Cli'){
@@ -53,8 +67,8 @@ if($revision){
     }
 }
 & "$PSScriptRoot/verify-symbols.ps1" -Payload $payload -Revision $revision
-$zip="$out/DROIDLINK-$version-win-x64.zip"
-$msi="$out/DROIDLINK-$version-win-x64.msi"
+$zip=Join-Path $out $downloads.Zip
+$msi=Join-Path $out $downloads.Msi
 # Keep ZIP order and timestamps stable across repeat builds.
 function Write-PortableArchive([string]$Source,[string]$Destination){
     $archive=[IO.Compression.ZipArchive]::new([IO.File]::Create($Destination),[IO.Compression.ZipArchiveMode]::Create)
@@ -83,7 +97,7 @@ if(!(Test-Path "$cli/community/registration.json")){throw "Portable CLI workflow
 Copy-Item licenses -Destination $cli -Recurse
 Copy-Item docs/cli.md "$cli/README.md"
 Copy-Item sdk,examples -Destination $cli -Recurse
-Write-PortableArchive $cli "$out/DROIDLINK-$version-cli-dotnet10.zip" | Out-Null
+Write-PortableArchive $cli (Join-Path $out $downloads.Cli) | Out-Null
 # Derive stable component GUIDs from product namespace and install path.
 function New-ComponentId([string]$Relative){
     $digest=[Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("org.droidlink.win-x64/$Relative"))
@@ -105,9 +119,13 @@ $parts=foreach($file in $files){
     $i++
     "<Component Id='C$i' Guid='$guid' Directory='$folder' Win64='yes'><File Id='F$i' Source='$source'/><RegistryValue Root='HKCU' Key='Software\DroidLink\Files' Name='$guid' Type='integer' Value='1' KeyPath='yes'/></Component>"
 }
-$xml=Get-Content "$PSScriptRoot/product.wxs" -Raw
-$xml=$xml.Replace('<!-- components -->',($parts -join "`n")).Replace('VERSION_HERE',$version)
-$xml.Replace('ICON_PATH',[Security.SecurityElement]::Escape("$root/docs/assets/droidlink.ico")) | Set-Content "$build/product.wxs" -Encoding utf8
+function Write-InstallerSource([string]$Template,[string]$Components){
+    $xml=Get-Content -LiteralPath "$PSScriptRoot/$Template" -Raw
+    $xml=$xml.Replace('VERSION_HERE',$version).Replace('ICON_PATH',[Security.SecurityElement]::Escape("$root/docs/assets/droidlink.ico"))
+    $xml.Replace('<!-- components -->',$Components) | Set-Content -LiteralPath "$build/$Template" -Encoding utf8
+}
+$components=$parts -join "`n"
+Write-InstallerSource 'product.wxs' $components
 # WiX's default UI asks the user to accept its own sample terms. Supply the actual license.
 $license=(Get-Content LICENSE -Raw).Replace('\','\\').Replace('{','\{').Replace('}','\}').Replace("`r","").Replace("`n","\par ")
 [IO.File]::WriteAllText("$build/license.rtf",'{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 '+$license+'}')
@@ -116,9 +134,12 @@ if($LASTEXITCODE){throw "WiX compile failed"}
 & "$Wix/light.exe" -nologo -ext "$Wix/WixUIExtension.dll" "-dWixUILicenseRtf=$build/license.rtf" -spdb -out $msi "$build/product.wixobj"
 if($LASTEXITCODE){throw "WiX link failed"}
 foreach($name in 'demo','mobile'){
-    Copy-Item "artifacts/droidlink-$name.apk" "$out/DROIDLINK-$version-$name.apk"
+    Copy-Item "artifacts/droidlink-$name.apk" (Join-Path $out $downloads[$name])
 }
-Get-ChildItem $out -File | Where-Object Name -Match '^DROIDLINK-0\.1\.1-(?:cli-dotnet10\.zip|win-x64\.(?:msi|zip)|(?:demo|mobile)\.apk)$' | Sort-Object Name | ForEach-Object {
-    "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.Name)"
-} | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
+Get-ReleaseManifest $out $downloads | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
 Get-Content "$out/SHA256SUMS.txt"
+if($Wix7Candidate){
+    # The legacy package and modern authoring share exactly the same files, IDs, license and icon.
+    Write-InstallerSource 'product.wix7.wxs' $components.Replace("Win64='yes'","Bitness='always64'")
+    "Prepared WiX 7 source only in $build. No WiX 7 tools were invoked. See docs/windows-packaging.md."
+}

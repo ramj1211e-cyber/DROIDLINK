@@ -35,7 +35,7 @@
         <TextBlock Name="Heading" FontSize="28" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </DockPanel>
-    <ContentControl Grid.Row="1" Name="Body" Margin="27,0,26,18" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    <ContentControl Grid.Row="1" Name="Body" IsTabStop="False" Margin="27,0,26,18" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
     <Border Grid.Row="2" Padding="26,11" Background="{DynamicResource Surface}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}">
       <DockPanel>
         <TextBlock Name="SessionLabel" DockPanel.Dock="Right" FontSize="12" Margin="12,0,0,0" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>

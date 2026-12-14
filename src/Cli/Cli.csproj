@@ -5,5 +5,8 @@
     <!-- The wire protocol and CLI use invariant numbers, dates and error identifiers. -->
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+    <InternalsVisibleTo Include="DroidLink.Tests" />
+  </ItemGroup>
 </Project>

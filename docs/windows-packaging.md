@@ -1,6 +1,6 @@
 # Windows installer compatibility and signing
 
-DROIDLINK still builds with WiX 3.14.1. The checks here evaluate the **output**, independently of the packaging tool that produced it. They do not download another toolchain, install a certificate, sign files or grant trust. A passing check is not a migration or a signed release.
+DROIDLINK still builds with WiX 3.14.1. The optional [WiX 7 trial](#prepare-an-isolated-wix-7-trial) prepares source for a second builder. Neither preparation nor verification downloads WiX, accepts its terms, installs a certificate, signs files or grants trust. A passing source comparison is not a WiX 7 build or a signed release.
 
 ## Check a release locally
 
@@ -10,7 +10,7 @@ Use PowerShell 7.2+ on Windows and a trusted build from the matching source vers
 ./scripts/verify-release.ps1 -Release ./artifacts/release -CheckInstaller
 ```
 
-This runs the existing release checks, including administrative MSI extraction, byte comparison against the ZIP, and execution of the packaged CLI. **Do not run it on an untrusted installer.** A checksum bundled with an installer is not independent proof of its publisher.
+This checks all five download hashes, performs administrative MSI extraction, streams each Windows ZIP entry for byte comparison and runs the packaged CLI. Use `-ExpectedRevision (git rev-parse HEAD)` to require the current commit in the embedded Source Link metadata of both CLI builds and the desktop. **Use only trusted inputs.** A checksum bundled with an installer is not independent proof of its publisher.
 
 The additional check opens the installer database read-only. It checks the current x64 per-user layout and embedded cabinet, version and upgrade family, same-version upgrade and downgrade rules, Start menu target, feature membership, stable component identities, registry key paths, and file inventory. It reports Authenticode status for the MSI, Desktop and CLI launchers. `Report only` accepts unsigned builds and does **not** certify their signatures.
 
@@ -37,11 +37,48 @@ A missing or malformed explicit pin fails. A valid pin enables the contract chec
 
 The 0.1.1 Windows artifacts are unsigned, so the strict check should reject them. If signing is adopted later, sign the launchers before assembling the MSI and portable ZIP, then sign the final MSI, regenerate checksums and verify the final downloads. Record the signer rollover separately; never put credentials or private keys in the repository.
 
-## Before replacing the legacy builder
+## Prepare an isolated WiX 7 trial
 
-1. Review the [upstream WiX support window and maintenance terms](https://docs.firegiant.com/wix/) or the chosen alternative. Select a maintained version, record its provenance and pin its dependencies before evaluation.
-2. Build the baseline and candidate from the same revision and payload. Compare the candidate with the contract above; review any intentional changes rather than disabling a failed check.
-3. On a disposable Windows VM, exercise fresh per-user install, launch, repair, upgrade from the previous release, downgrade rejection and uninstall. Verify shortcuts, application data and rollback. This script checks selected database rows, not Windows Installer behavior on a target machine.
-4. Only switch the default after the checks and review pass. Do not copy local logs or signing material into releases.
+Start with the [local build prerequisites](build.md), a clean checkout, WiX 3.14.1 and the two reviewed test APKs in `artifacts`. No WiX 7 binaries are needed for this step. Pick a **new** trial name each time (up to 32 ASCII letters, digits or hyphens, starting with a letter or digit). From the repository root:
+
+```powershell
+./scripts/package.ps1 -Wix $env:WIX_BIN -Wix7Candidate trial-1
+$trial = (Resolve-Path ./artifacts/candidate-trial-1).Path
+$revision = git rev-parse HEAD
+./scripts/check-wix-candidate.ps1 -Trial $trial
+./scripts/verify-release.ps1 -Release "$trial/baseline" -CheckInstaller -ExpectedRevision $revision
+```
+
+The trial produces a WiX 3 baseline in `baseline` and two installer source files beside it. Both point at the same `app` files. The check compares the generated component GUIDs, registry keys, shortcut, directories, upgrade family, version and minimal UI. It rejects simulated scope and bitness changes and tests the verifier's hash guards. It is not a WiX schema compiler. Generated sources contain local paths: keep the trial private. The normal `artifacts/release` directory is untouched. Normal packaging also refuses to overwrite a nonempty release directory.
+
+### Optional build on an approved Windows build host
+
+The evaluation target is [WiX 7.0.1](https://github.com/wixtoolset/wix/releases/tag/v7.0.1) plus `WixToolset.UI.wixext/7.0.1`. Review the [release notes](https://docs.firegiant.com/wix/whatsnew/releasenotes/) and [maintenance terms and acceptance requirements](https://docs.firegiant.com/wix/osmf/) first. WiX 7 requires explicit EULA acceptance even when no fee applies. The commands below assume an authorized operator already recorded acceptance for the build account on this host. They do not accept terms automatically.
+
+The operator must provision and verify the exact CLI and UI extension and retain the package source and hashes. Do not proceed if these prerequisites are unmet. Keep the approved extension cache available from the repository root. Set `WIX7_EXE` to the verified executable. Run in the same trial workspace:
+
+```powershell
+$wix = (Get-Item -LiteralPath $env:WIX7_EXE).FullName
+$toolVersion = & $wix --version
+if ($LASTEXITCODE -or $toolVersion -notmatch '^7\.0\.1(?:\+.*)?$') { throw 'Review the WiX tool version.' }
+$candidate = "$trial/candidate.msi"
+if (Test-Path -LiteralPath $candidate) { throw 'Start a fresh trial.' }
+& $wix build -arch x64 -ext WixToolset.UI.wixext/7.0.1 -pdbtype none `
+    -bindvariable "WixUILicenseRtf=$trial/license.rtf" "$trial/product.wix7.wxs" -out $candidate
+if ($LASTEXITCODE) { throw 'WiX 7 build failed.' }
+$hash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash
+./scripts/test-windows-package.ps1 -Msi $candidate -Payload "$trial/app"
+./scripts/verify-release.ps1 -Release "$trial/baseline" -ExpectedRevision $revision `
+    -CandidateMsi $candidate -CandidateSha256 $hash
+```
+
+The candidate digest binds verification to the local build, not to a publisher. The verifier still checks **all five baseline hashes**, then uses the separate candidate for extraction, the mandatory MSI contract and ZIP comparison. It does not replace the baseline MSI or update its manifest. This checks compatibility, not which compiler generated the binary. Follow the [WiX CLI](https://docs.firegiant.com/wix/tools/wixexe/), [Package schema](https://docs.firegiant.com/wix/schema/wxs/package/) and [WixUI license binding](https://docs.firegiant.com/wix/tools/wixext/wixui/) references for review.
+
+## Release and VM gates
+
+1. A trial at the current published version is **not** a new release. For the next release, change `Version` in `Directory.Build.props` to a fresh [three-field MSI version](https://learn.microsoft.com/en-us/windows/win32/msi/productversion), update release notes and download examples, and confirm the MCP server reports that version. Review the runtime pin and both APK hashes. Build again from the exact clean reviewed commit.
+2. In a disposable x64 Windows VM as a standard user, install the candidate. Confirm the Apache license, no elevation, one working Start menu shortcut, the expected local installation and no other-user installation. Remove a test payload file, repair and verify restoration. Preserve a harmless settings fixture.
+3. From a clean snapshot, install the previous public version, then the **higher** trial version. Verify one installed product, retained settings and correct launches. Check downgrade rejection. From a separate snapshot, cancel an upgrade and verify rollback. Uninstall and verify the shortcut and installed files are gone, not personal data. Record versions, hashes, exit codes and sanitized observations locally.
+4. Review every unexpected difference before switching builders. Rebuild and verify the final release, including any required signing policy, before publication. Do not distribute trial directories, local logs or signing material.
 
 References: [Windows Installer database access](https://learn.microsoft.com/en-us/windows/win32/msi/installer-opendatabase), [upgrade rules](https://learn.microsoft.com/en-us/windows/win32/msi/upgrade-table), [Authenticode verification](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature).

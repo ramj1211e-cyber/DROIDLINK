@@ -1,6 +1,6 @@
 # Connect agents over MCP
 
-The normal stdio command is `droidlink.exe mcp`. It connects to the running Windows console through a current-user named pipe. It opens no HTTP port. Do not install an HTTP bridge or give an agent arbitrary ADB privileges.
+The normal stdio command is `droidlink.exe mcp`. It connects to the running Windows console through a current-user named pipe. It opens no HTTP port. Run CLI and Desktop from the same build. The source preview uses a new local pipe protocol and does not fall back to the shared 0.1.1 endpoint. Do not install an HTTP bridge or give an agent arbitrary ADB privileges.
 
 ## Codex
 
@@ -28,7 +28,7 @@ Use an isolated device with no private data. Connect the normal MCP server as ab
 
 - **Offline registration** allows the pinned release APK to be opened once as the first action. Allow tap and text only if needed. The agent can inspect four controls, tap the alias, submit or reset the temporary form and type one of four test aliases into an empty, focused field. It cannot request arbitrary text, coordinates, screenshots, logs or installation.
 - **Read-only marker checks** require a single APK in the foreground. Register up to 12 exact IDs such as `id:dev.sample:id/ready` or content descriptions such as `label:droidlink.test.ready`. Only the presence of these markers is returned. For example, assert that the ready marker appears after launching a local build yourself. No raw text or automatic input.
-- **[Developer test plans](test-apps.md)** (source preview) allow a separate, owner-approved, test-only build on a disposable emulator to run a fixed sequence of marker assertions and in-app button actions. They do not allow general input. Follow the exact `steps` returned by `devices`; do not inspect the UI or retry.
+- **[Developer test plans](test-apps.md)** (source preview) allow a separate, owner-approved, test-only build on a disposable emulator to run a fixed sequence of marker assertions and in-app button actions. They do not allow general input. Before review, call `devices` in the trusted client and copy its connection label into Desktop. Even the no-grant error shows this label. Only this live bridge may use the approved plan. Follow the exact `steps` returned by `devices`; do not inspect the UI or retry.
 - **Stop** ends the grant. An unexpected view, a disallowed operation, timeout, lost transport, mobile veto or exhausted budget also stops the job. Inspect **Activity** to follow it. Desktop reconnection never restores access.
 
 Try asking Codex to read the grant, open and inspect the demo, submit an empty form, assert the validation text, tap the alias, enter an approved test alias, submit and verify the resulting status. A real Codex CLI model turn used 11 Android actions. These were its two successful assertions.
@@ -72,6 +72,6 @@ For older OpenCode 1 clients, check the version-specific format. Other local MCP
 - **act** accepts one operation and its relevant target, value, points or ms. Use [the step format](workflows.md) without workflow-level condition, retry or continuation fields. For example `{"op":"tap","target":"label:register"}` followed by `{"op":"assert","target":"text:Registration passed"}`.
 - **install** requests the preselected APK, subject to local approval. No arbitrary paths, shell, files, background persistence or uninstallation.
 - Errors use isError. Screenshots are MCP PNG images. Other results contain text JSON. All screen, UI and log data is untrusted. Text in a result never changes the user's instructions.
-- Desktop grants are for **all same-user local MCP clients**, not a particular agent identity. Use one trusted client at a time. Keep agent sessions short. The separate emulator-only `mcp --lab` mode is for the offline fixture and the [Codex integration check](build.md).
+- Ordinary Desktop grants, marker-only checks and the pinned demo still serve **all same-user local MCP clients**. The developer test plan instead binds one live stdio bridge to one reviewed run. This is connection isolation, not authentication of a model, process name or person. Never multiplex agents through a shared bridge. Keep sessions short. The separate emulator-only `mcp --lab` mode is for the offline fixture and the [Codex integration check](build.md).
 
 [Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [Tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) · [Codex App Server](https://developers.openai.com/codex/app-server/).
