@@ -14,10 +14,30 @@ pwsh -NoProfile -File ./scripts/wireless-check.ps1
 The second command runs the built CLI against the test executable in a temporary SDK directory. It takes no device or network arguments. The CLI has an empty search path and both SDK variables point at that directory. The fixture accepts only specific simulated commands and stores command initials, not arguments or input. It checks:
 
 - Separate pairing and connection ports, a code via stdin, rejection of malformed input before starting ADB, mismatched acknowledgements and redaction of an expired code in diagnostics.
-- Old port and mDNS rows before a new endpoint appears, a permanently stale list, conflicting transport IDs, and a change from offline to unauthorized. One connection request, no pairing retries.
+- Old port and mDNS rows before a new endpoint appears, a permanently stale list, conflicting transport IDs, and a change from offline to unauthorized. One connection request, no pairing retries. Simulated recovery and bootloader states cannot confirm a ready connection even after a positive host reply.
 - `info` before and after a simulated transport ID reassignment. A different serial at the first check prevents metadata queries. A different serial at the final check or a failed ADB command discards the result.
 
 This is not an atomic identity check. A short outage between observations, or a replacement with the same visible identifiers, can go undetected. Never use an address alone to identify a phone.
+
+## Optional offline results sheet
+
+Preview invented results without a phone or a build. Use PowerShell 7.2+ from the checkout:
+
+```powershell
+pwsh -NoProfile -File ./scripts/wireless-results.ps1 -Examples
+pwsh -NoProfile -File ./scripts/wireless-results.ps1 -Practice
+```
+
+**Examples only.** These rows test the sheet, not any Android release or manufacturer. Practice uses the same prompts but always labels results synthetic. To reproduce the first row in practice, enter one letter at a time, pressing Enter after each: `A A R P P P P P C P R Y`.
+
+| Evidence | Android | OEM group | Tools | Port change | W1 | W2 | W3 | W4 | W5 | W6 | W7 | W8 | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Synthetic only | 11-12 | A | 37.0.3 | changed | P | P | P | P | P | P | P | P | 8/8 pass |
+| Synthetic only | 13-14 | B | other | unknown | P | P | P | P | B:one-network | B:one-network | P | B:inconclusive | blocked |
+| Synthetic only | 15+ | unknown | unknown | same | P | P | P | P | P | P | B:no-loss | - | blocked |
+| Synthetic only | 15+ | B | 37.0.3 | unknown | P | P | F:access | - | - | - | - | - | STOP - private |
+
+The sheet never starts ADB, reads phone data, creates a file, copies to the clipboard or sends a report. It accepts a single letter per prompt, not free text. For an automated, device-free test of the sheet, run `pwsh -NoProfile -File ./scripts/wireless-results-check.ps1`.
 
 ## Physical setup · owner present
 
@@ -27,6 +47,8 @@ This is not an atomic identity check. A short outage between observations, or a 
 - Only the owner changes networks, enters a pairing code, approves the test PC or forgets its pairing. These changes can interrupt other debugging sessions. Start with an unpaired test PC. Do not remove an existing personal pairing. Stop at any unexpected prompt, unrecognized device, ambiguous selection or network.
 
 ## Run one row at a time
+
+To use the optional sheet, [start an observation](#record-only-what-you-observed) before W1. Otherwise use this checklist on its own.
 
 **Local session** below means: verify the current address and port on the phone, select that exact ready device under **Devices**, choose only `org.droidlink.demo`, then **Start local session**. Observe the session label; no app action is needed. A ready ADB connection is not a DROIDLINK session.
 
@@ -43,14 +65,12 @@ This is not an atomic identity check. A short outage between observations, or a 
 
 For W5 and W7 allow up to 30 seconds for an observation, **not** a promised disconnect deadline. If no loss is observable, press **Esc**, record **blocked** and do not infer a pass. If a loss was observed but the grant survived, mark **fail**, stop and close DROIDLINK. On exit, stop all local sessions, remove only the test pairing if still present and restore the test devices' original network and debugging settings.
 
-## Minimal evidence to share
+## Record only what you observed
 
-Run separately on Android 11–12, 13–14 and 15+ when available. Repeat on another manufacturer's test device before drawing cross-OEM conclusions. Use a fresh anonymous slot per run; leave untested cells blank. Use **P** (pass), **F** (fail), **B** (blocked). For a blocked step, do not mark dependent cases passed. A changed port is not required: record only `same`, `changed` or `unknown`.
+With the owner present, run `pwsh -NoProfile -File ./scripts/wireless-results.ps1 -Record` in an interactive console. Confirm that these are your own observations on a dedicated, authorized test phone. Answer with **one letter + Enter** per prompt. Keys are not echoed. **Q** discards the run. Only the final **Y** prints the Markdown table; the terminal may retain it. Redirected input and output are refused in this mode. A manual row is self-reported, not independently verified.
 
-| Slot | Android major | Commit / Tools version | Port changed? | W1 | W2 | W3 | W4 | W5 | W6 | W7 | W8 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | | | | | | | | | | | |
-| B | | | | | | | | | | | |
-| C | | | | | | | | | | | |
+- Repeat independently across Android 11–12, 13–14 and 15+ where available. Use manufacturer group **A** for the first vendor, **B** for a different one, or **X** to omit it. Groups are local to a test series, unrelated to network A/B and not comparable across testers. Keep exact build and tool revisions in your own notes.
+- **P** means the expected observation was confirmed. **B** means blocked or unclear. **U** marks an unsafe prompt or unknown device. **F** flags unexpected access. A stop leaves later cases untested (`-`), not passed. The one exception is a missing second network at W5: **N** blocks both network cases, and W7 can be tested independently with a fresh session on A.
+- At W6 report only whether the **connection** port changed: **C** changed, **S** same, **K** unknown. Use these only if recovery itself passed. At W8 only **R** (explicit refusal) passes. **T** (timeout or generic error) is inconclusive. **F** (the forgotten host connected) requires a private report.
 
-For exceptions, add the case ID and a short category such as `offline`, `unauthorized`, `mDNS only`, `still connected`, `grant survived` or `network unavailable`. Never publish codes, addresses, ports, network names, serials, device names, fingerprints, account names, installed apps, raw output, captures or reports. Report unexpected retained access through the [security process](../SECURITY.md), not a public issue.
+Never publish codes, addresses, ports, network names, serials, device names, fingerprints, account names, installed apps, raw output, captures or reports. Report unexpected retained access through the [security process](../SECURITY.md), not a public issue.

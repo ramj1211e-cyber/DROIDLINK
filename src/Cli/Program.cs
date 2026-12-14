@@ -18,6 +18,7 @@ try
         install SERIAL APK SHA256
         validate FLOW | run SERIAL FLOW OUTPUT [--lab SHA256]
         compare BASELINE.json CANDIDATE.json    (offline; no ADB)
+        compare-matrix fixture-a BASELINE.json fixture-b REPORT.json [...]    (offline; 2-16 reports)
         mcp | mcp --lab EMULATOR_SERIAL SHA256
         mcp --autonomy EMULATOR_SERIAL DEMO_SHA256 MAX_ACTIONS MINUTES
         Ctrl+C stops a run. Keep inputs local and review all workflows.
@@ -29,10 +30,8 @@ try
         Print(Flow.Load(json));
         return 0;
     }
-    if (args is ["compare", ..])
+    if (args is ["compare" or "compare-matrix", ..])
     {
-        if (args.Length != 3)
-            throw new LinkException("Usage: compare BASELINE.json CANDIDATE.json");
         static TestReport ReadReport(string path, string role)
         {
             try { return TestReport.Load(path); }
@@ -43,6 +42,18 @@ try
                 throw new LinkException($"Cannot read {role} report. Choose a valid report.json (up to 512 KiB).");
             }
         }
+        if (args[0] == "compare-matrix")
+        {
+            if (args.Length % 2 == 0 || args.Length > 1 + 2 * ReportMatrix.MaxReports)
+                throw new LinkException("Usage: compare-matrix fixture-a BASELINE.json fixture-b REPORT.json [...]");
+            var pairs = args.Skip(1).Chunk(2).ToArray();
+            ReportMatrix.ValidateLabels(pairs.Select(p => p[0]));
+            var matrix = ReportMatrix.Compare(pairs.Select(p => (p[0], ReadReport(p[1], p[0]))).ToArray());
+            Print(matrix);
+            return matrix.Accepted ? 0 : 1;
+        }
+        if (args.Length != 3)
+            throw new LinkException("Usage: compare BASELINE.json CANDIDATE.json");
         var comparison = ReportComparison.Between(ReadReport(args[1], "baseline"), ReadReport(args[2], "candidate"));
         Print(comparison);
         return comparison.Accepted ? 0 : 1;

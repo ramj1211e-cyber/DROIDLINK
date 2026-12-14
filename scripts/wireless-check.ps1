@@ -78,6 +78,8 @@ try {
     Test-Command stale connect 2 'cddddd'
     Test-Command late-revoke connect 2 'cdd'
     Test-Command shared-id connect 2 'cd'
+    Test-Command recovery connect 2 'cd'
+    Test-Command bootloader connect 2 'cd'
     Test-Command metadata info 0 'dvmmmmv'
     Test-Command reused-id info 2 'dv'
     Test-Command restart info 2 'dvmm'

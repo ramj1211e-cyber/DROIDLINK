@@ -15,6 +15,7 @@ Use the trusted absolute CLI path. The MSI default is `$env:LOCALAPPDATA\Program
 | install SERIAL APK SHA256 | Install or replace this exact local APK |
 | validate FLOW | Parse, validate and normalize without device access |
 | compare BASELINE.json CANDIDATE.json | [Offline comparison](cli.md#compare-two-runs-offline) of the same workflow. Exit 1 for a failing candidate or lost coverage. |
+| compare-matrix LABEL BASELINE.json LABEL REPORT.json ... | [Offline fixture matrix](report-matrix.md) for 2–16 labelled runs. First pair sets the baseline. |
 | run SERIAL FLOW OUTPUT | Show plan, prompt per step. Choose a fresh output directory. |
 | run SERIAL FLOW OUTPUT --lab SHA256 | Explicit trust in a known offline demo build. Restricted subset only without prompting. |
 | mcp | Current-user desktop bridge |
@@ -34,6 +35,8 @@ console.log(plan.name, plan.steps.length);
 ```
 
 Use `await link.compare('before/report.json', 'after/report.json')` to read a [comparison](../schemas/comparison-v1.schema.json) without touching a device. Check `accepted`, not just `candidatePassed`: both exit 0 and exit 1 return results. Incompatible or invalid input rejects the promise.
+
+Use [`link.compareMatrix(fixtures)`](report-matrix.md#sdks) for multiple reports. Assign each input a unique alias from `fixture-a` through `fixture-z`; the first is the baseline.
 
 Pass an AbortSignal as the second factory argument to cancel. runLab returns the report even for an assertion failure. Check passed. The wrapper does not approve interactive actions.
 

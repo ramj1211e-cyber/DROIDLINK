@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DROIDLINK offline report matrix v1",
+  "description": "First fixture is the baseline. Candidates have unique anonymous aliases, sorted by label.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "baseline", "candidates", "rejected", "accepted"],
+  "properties": {
+    "version": { "const": 1 },
+    "baseline": { "$ref": "#/$defs/label" },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 15,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fixture", "comparison"],
+        "properties": {
+          "fixture": { "$ref": "#/$defs/label" },
+          "comparison": { "$ref": "comparison-v1.schema.json" }
+        }
+      }
+    },
+    "rejected": { "type": "integer", "minimum": 0, "maximum": 15 },
+    "accepted": { "type": "boolean" }
+  },
+  "$defs": {
+    "label": { "type": "string", "pattern": "^fixture-[a-z]$", "maxLength": 9 }
+  }
+}

@@ -44,6 +44,13 @@ public partial class MainWindow
         UpdateBadge();
         Log(new(DateTimeOffset.Now, agent ? Origin.Agent : Origin.Manual, "session", "granted"));
     }
+    Button WrappingButton(string name, Action click, bool primary = false)
+    {
+        var button = Btn(name, click, primary);
+        button.Content = new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        AutomationProperties.SetName(button, name);
+        return button;
+    }
     UIElement DevicesView()
     {
         var list = Stack(Kicker("01    /    " + L("CONNECTIONS", "VERBINDUNGEN")), H(L("Your devices", "Deine Geräte")));
@@ -81,6 +88,8 @@ public partial class MainWindow
             row.Children.Add(icon);
             row.Children.Add(Stack(Txt(d.Model, 16, "Ink", true), Txt($"{state}  ·  {d.Serial}", 12, active ? "Accent" : "Muted")));
             b.Content = row;
+            AutomationProperties.SetName(b, $"{d.Model} · {d.Serial}");
+            AutomationProperties.SetItemStatus(b, state);
             list.Children.Add(b);
         }
         list.Children.Add(Row(Btn(L("Setup guide", "Einrichtung"), () => Navigate("guide"), devices.Count == 0), Do(L("Refresh", "Aktualisieren"), Refresh)));
@@ -93,15 +102,20 @@ public partial class MainWindow
         var right = Stack();
         if (phone != null)
         {
+            var appLabel = H(L("Choose one app", "Eine App auswählen"));
+            var searchLabel = Note(L("Search installed user apps by package", "Installierte Nutzer-Apps nach Paket durchsuchen"));
             var filter = Input();
             var choices = List(238);
+            AutomationProperties.SetLabeledBy(filter, searchLabel);
+            AutomationProperties.SetName(filter, searchLabel.Text);
+            AutomationProperties.SetLabeledBy(choices, appLabel);
+            AutomationProperties.SetName(choices, appLabel.Text);
             choices.ItemsSource = apps;
             choices.SelectedItem = selectedApp;
             filter.TextChanged += (_, _) => choices.ItemsSource = apps.Where(p => p.Contains(filter.Text, StringComparison.OrdinalIgnoreCase)).ToArray();
             choices.Loaded += (_, _) => { if (choices.SelectedItem != null) choices.ScrollIntoView(choices.SelectedItem); };
-            right.Children.Add(Card(Kicker("02    /    " + L("APP SCOPE", "APP-FREIGABE")), H(L("Choose one app", "Eine App auswählen")),
-                Note(L("Search installed user apps by package", "Installierte Nutzer-Apps nach Paket durchsuchen")), filter, choices,
-                Btn(L("Start local session", "Lokale Sitzung starten"), () =>
+            right.Children.Add(Card(Kicker("02    /    " + L("APP SCOPE", "APP-FREIGABE")), appLabel, searchLabel, filter, choices,
+                WrappingButton(L("Start local session", "Lokale Sitzung starten"), () =>
                 {
                     if (choices.SelectedItem is not string chosen)
                         throw new LinkException(L("Select an app.", "Eine App auswählen."));
@@ -330,7 +344,7 @@ public partial class MainWindow
     UIElement AdbSetup() => Stack(
         Note(L($"1   Download the Windows ZIP from Google after reviewing the terms.\n2   Select the ZIP here. DROIDLINK checks version {PlatformTools.Revision} and extracts it locally.",
             $"1   Windows-ZIP nach Prüfung der Bedingungen von Google laden.\n2   ZIP hier wählen. DROIDLINK prüft Version {PlatformTools.Revision} und entpackt sie lokal.")),
-        Row(Btn(L("1   Get Platform Tools", "1   Platform Tools laden"), () =>
+        Row(WrappingButton(L("1   Get Platform Tools", "1   Platform Tools laden"), () =>
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true })),
             Do(L("2   Choose ZIP", "2   ZIP wählen"), async () =>
             {
@@ -349,13 +363,21 @@ public partial class MainWindow
                         "Diese ZIP entspricht nicht der geprüften Version. Bei neuerer Google-Version Datei prüfen, entpacken und adb.exe wählen."));
                 }
             }, true)),
-        Btn(L("Already installed? Select adb.exe", "Schon installiert? adb.exe wählen"), () =>
+        WrappingButton(L("Already installed? Select adb.exe", "Schon installiert? adb.exe wählen"), () =>
         {
             if (Pick("Android Debug Bridge|adb.exe") is { } path) UseAdb(path);
         }));
+    Button AppearanceOption(string name, Action apply, bool selected)
+    {
+        var button = Btn(name, apply, selected);
+        AutomationProperties.SetItemStatus(button, selected ? L("Selected", "Ausgewählt") : L("Not selected", "Nicht ausgewählt"));
+        return button;
+    }
     UIElement SettingsView() => Scroll(Split(Stack(Card(H(L("Appearance", "Darstellung")),
-        Row(Btn("English", () => SaveOptions(prefs with { German = false }), !prefs.German), Btn("Deutsch", () => SaveOptions(prefs with { German = true }), prefs.German)),
-        Row(Btn(L("Dark", "Dunkel"), () => SaveOptions(prefs with { Light = false }), !prefs.Light), Btn(L("Light", "Hell"), () => SaveOptions(prefs with { Light = true }), prefs.Light))),
+        Row(AppearanceOption("English", () => SaveOptions(prefs with { German = false }), !prefs.German),
+            AppearanceOption("Deutsch", () => SaveOptions(prefs with { German = true }), prefs.German)),
+        Row(AppearanceOption(L("Dark", "Dunkel"), () => SaveOptions(prefs with { Light = false }), !prefs.Light),
+            AppearanceOption(L("Light", "Hell"), () => SaveOptions(prefs with { Light = true }), prefs.Light))),
         Card(H(L("Reconnect", "Wiederverbinden")), ReconnectChoice(),
             Note(L("Only during this launch. Sessions and permissions always end on disconnect.",
                 "Nur solange DROIDLINK läuft. Jede Trennung beendet Sitzung und Freigaben."))),

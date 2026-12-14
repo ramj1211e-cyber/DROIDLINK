@@ -180,7 +180,7 @@ public partial class MainWindow : Window
             UpdateBadge();
         }
     }
-    async Task<bool> Ask(string question, string detail, CancellationToken ct, byte[]? image = null)
+    async Task<bool> Ask(string question, string detail, CancellationToken ct, byte[]? image = null, string? approval = null)
     {
         if (pending != null || ct.IsCancellationRequested)
             return false;
@@ -191,6 +191,7 @@ public partial class MainWindow : Window
         Zoom.Content = L("Zoom in", "Vergrößern");
         ReviewScroll.ScrollToTop();
         Question.Text = question;
+        if (approval != null) Allow.Content = approval;
         Detail.Text = detail;
         Shade.Visibility = Visibility.Visible;
         Body.IsEnabled = false;
@@ -204,7 +205,16 @@ public partial class MainWindow : Window
         {
             return await task.Task && !ct.IsCancellationRequested;
         }
-        finally { Shade.Visibility = Visibility.Collapsed; Detail.Text = ""; ReviewImage.Source = null; Body.IsEnabled = true; Nav.IsEnabled = FootNav.IsEnabled = true; pending = null; }
+        finally
+        {
+            Shade.Visibility = Visibility.Collapsed;
+            if (approval != null) Allow.Content = L("Allow once", "Einmal erlauben");
+            Detail.Text = "";
+            ReviewImage.Source = null;
+            Body.IsEnabled = true;
+            Nav.IsEnabled = FootNav.IsEnabled = true;
+            pending = null;
+        }
     }
     void ZoomClick(object sender, RoutedEventArgs e)
     {
@@ -227,6 +237,7 @@ public partial class MainWindow : Window
         if (busyRun)
             return new(Error: "A local workflow is running.");
         var reply = await Broker.Dispatch(scope, req, ct, allowInstall ? c => InstallSelected(c, Origin.Agent) : null, client);
+        ShowPlanReply(scope, client, req, reply);
         if (reply.Result is { } result && (result.Image != null || result.Diagnostic != null || result.Nodes != null && scope.Autonomy == null))
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(scope.Token, ct);
@@ -250,13 +261,14 @@ public partial class MainWindow : Window
     void EmergencyClick(object sender, RoutedEventArgs e)
     {
         reconnect = null;
-        Revoke();
+        Revoke(PlanEnd.Operator);
         Log(new(DateTimeOffset.Now, Origin.Manual, "session", "emergency stop"));
         Navigate(page);
         Notify(L("Stopped. All grants revoked.", "Gestoppt. Alle Freigaben widerrufen."));
     }
-    void Revoke()
+    void Revoke(PlanEnd reason = PlanEnd.Revoked)
     {
+        var previous = session;
         agents = false;
         allowInstall = false;
         mobileNonce = "";
@@ -273,12 +285,13 @@ public partial class MainWindow : Window
         actions = new();
         StopMirror();
         UpdateBadge();
+        RememberPlanEnd(previous, reason);
     }
     void LostConnection()
     {
         wirelessRecovery = phone != null && Adb.IsWireless(phone.Device.Serial);
         reconnect = prefs.Reconnect && !wirelessRecovery ? phone?.Device : null;
-        Revoke();
+        Revoke(PlanEnd.DeviceLost);
         phone = null;
         info = null;
         apps = [];
@@ -296,7 +309,8 @@ public partial class MainWindow : Window
         SessionLabel.Text = session is { Active: true } ? (agents ? "MCP  •  " : "") + selectedApp + "   /   " + session.Expires.LocalDateTime.ToString("HH:mm") : L("Local only  •  Locked", "Nur lokal  •  Gesperrt");
         if (session is { Active: true, Autonomy: { } grant } job)
         {
-            string progress = $"{job.Used} / {grant.Maximum}   ·   " + L("actions", "Aktionen");
+            string progress = $"{job.Used} / {grant.Maximum}   ·   " +
+                (grant.TestPlan == null ? L("actions", "Aktionen") : L("steps used", "Schritte genutzt"));
             if (budget != null) budget.Text = progress;
             SessionLabel.Text = "MCP   /   " + L("Autonomy", "Autonomie") + "   ·   " + progress + "   ·   " + job.Expires.LocalDateTime.ToString("HH:mm:ss");
         }
@@ -308,7 +322,8 @@ public partial class MainWindow : Window
         scanning = true;
         try
         {
-            if (session?.Active == false)
+            if (session is { Active: false, Autonomy.TestPlan: not null } ended) FinishPlan(ended);
+            else if (session?.Active == false)
             {
                 var limited = session.Autonomy != null;
                 Revoke();
@@ -341,6 +356,10 @@ public partial class MainWindow : Window
             if (session is { Active: true, Autonomy: not null } guarded)
             {
                 try { await guarded.CheckAutonomy(life.Token); }
+                catch (Exception) when (guarded.Autonomy.TestPlan != null && !guarded.Active)
+                {
+                    FinishPlan(guarded, PlanEnd.Early);
+                }
                 catch (Exception) when (guarded == session && !guarded.Active)
                 {
                     Revoke();
@@ -366,6 +385,7 @@ public partial class MainWindow : Window
             Notify(L("Stop Autonomy before switching controls.", "Autonomie vor dem Wechsel der Steuerung stoppen."));
         }
         page = target;
+        StopPlanClock();
         live = false;
         preview?.Cancel();
         journal = null;

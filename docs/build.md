@@ -20,6 +20,24 @@ Android builds compile the Java activities, dex with D8 and package via [AAPT2](
 
 [Check offline registration reports](report-acceptance.md) with synthetic fixtures or two independent demo runs. The guide separates MCP connectivity from verified Android tool calls.
 
+## Standalone CLI on Linux and macOS
+
+Use the .NET 10 SDK and Node 22+ on the target machine. Choose the [runtime identifier](https://learn.microsoft.com/en-us/dotnet/core/rid-catalog) matching the operating system and CPU: `linux-x64` for glibc Linux, `osx-arm64` for Apple silicon or `osx-x64` for Intel Macs. Use a matching Node build. Run from a trusted checkout in a fresh output directory:
+
+```sh
+rid=linux-x64  # change on macOS
+dotnet publish src/Cli -c Release -r "$rid" --self-contained true -o "artifacts/standalone/$rid"
+node scripts/check-standalone-cli.mjs "artifacts/standalone/$rid/droidlink"
+```
+
+The build may fetch runtime packs. The check runs offline with a temporary home and empty search path. It checks the bundled .NET runtime and target, starts the executable from an isolated working directory, validates the community workflows and rejects an unsupported version. It also checks MCP stdio, CLI and SDK comparisons (exit codes 0/1/2), and synthetic registration reports. No Android SDK, device, model or private report is needed.
+
+Keep the entire publish directory together. This is a self-contained build, not the [managed CLI ZIP](cli.md) or a single-file download. A cross-build alone is **not** a native pass. Record the commit, OS, CPU, SDK and test output separately for each run. These checks do not verify USB, wireless transport, a live MCP client, signing or notarization.
+
+The optional [Standalone CLI checks](../.github/workflows/standalone-cli.yml) workflow runs the same commands on Ubuntu x64, Apple silicon and Intel Macs. Start it manually on a reviewed ref when hosted runners are available. It does not publish binaries or replace local release checks.
+
+**Reference run:** At `16fed8e` plus this check, the Linux x64 CLI passed on Debian 13 (SDK 10.0.405, .NET 10.0.16, Node 24.24.0). Both macOS targets cross-built as Mach-O executables, but neither was run on macOS. The separate full Linux test suite could not complete on that host because local Unix sockets were unavailable.
+
 ## Dedicated emulator only
 
 Create an isolated Android Studio emulator, start it fully and check `adb devices -l`. Replace the serial below. The test deliberately crashes and restarts **org.droidlink.demo**. Close other desktop instances during the pipe test. Start with a clean emulator without personal data.

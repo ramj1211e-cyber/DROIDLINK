@@ -64,6 +64,7 @@ internal static class WirelessChecks
                     "late-revoke" when trace == "c" => Endpoint + " offline transport_id:4",
                     "late-revoke" => Endpoint + " unauthorized transport_id:8",
                     "shared-id" => ready + "\n" + OldEndpoint + " offline transport_id:8",
+                    "recovery" or "bootloader" => $"{Endpoint} {scenario} model:Test transport_id:8",
                     "settle" when trace == "c" => "unrelated device transport_id:3",
                     "settle" when trace == "cd" => Endpoint + " offline transport_id:8",
                     "settle" => ready,
@@ -170,6 +171,8 @@ internal static class WirelessChecks
             await Probe("stale", "cddddd", false);
             await Probe("late-revoke", "cdd", false);
             await Probe("shared-id", "cd", false);
+            await Probe("recovery", "cd", false);
+            await Probe("bootloader", "cd", false);
             await Probe("metadata", "dvmmmmv", true, info: true);
             await Probe("reused-id", "dv", false, info: true);
             await Probe("restart", "dvmm", false, info: true);
