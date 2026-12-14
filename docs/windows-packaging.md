@@ -53,7 +53,9 @@ The trial produces a WiX 3 baseline in `baseline` and two installer source files
 
 ### Optional build on an approved Windows build host
 
-The evaluation target is [WiX 7.0.1](https://github.com/wixtoolset/wix/releases/tag/v7.0.1) plus `WixToolset.UI.wixext/7.0.1`. Review [release notes and maintenance terms](https://docs.firegiant.com/wix/whatsnew/releasenotes/) first. The operator must independently approve the terms, provision and verify the exact CLI and UI extension, and retain the package source and hashes. Do not proceed if these prerequisites are unmet. Keep the approved extension cache available from the repository root. Set `WIX7_EXE` to the verified executable. Run in the same trial workspace:
+The evaluation target is [WiX 7.0.1](https://github.com/wixtoolset/wix/releases/tag/v7.0.1) plus `WixToolset.UI.wixext/7.0.1`. Review the [release notes](https://docs.firegiant.com/wix/whatsnew/releasenotes/) and [maintenance terms and acceptance requirements](https://docs.firegiant.com/wix/osmf/) first. WiX 7 requires explicit EULA acceptance even when no fee applies. The commands below assume an authorized operator already recorded acceptance for the build account on this host. They do not accept terms automatically.
+
+The operator must provision and verify the exact CLI and UI extension and retain the package source and hashes. Do not proceed if these prerequisites are unmet. Keep the approved extension cache available from the repository root. Set `WIX7_EXE` to the verified executable. Run in the same trial workspace:
 
 ```powershell
 $wix = (Get-Item -LiteralPath $env:WIX7_EXE).FullName
