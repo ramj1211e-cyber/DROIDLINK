@@ -18,8 +18,11 @@ public partial class MainWindow
     Flow Plan() => new Flow(1, workflowName, workflowApp == "" ? selectedApp : workflowApp, steps.ToList()).Validate();
     UIElement FlowView()
     {
+        if (activeSeries is { } running)
+            return SeriesView(running);
+        var scheduleCard = ScheduleCard(out var refreshPreview);
         var title = Input(workflowName);
-        title.TextChanged += (_, _) => workflowName = title.Text;
+        title.TextChanged += (_, _) => { workflowName = title.Text; refreshPreview(); };
         var list = List(249);
         void RefreshSteps(int i)
         {
@@ -27,6 +30,7 @@ public partial class MainWindow
             list.SelectedIndex = i;
             if (i >= 0)
                 list.ScrollIntoView(list.SelectedItem);
+            refreshPreview();
         }
         var ops = List(124);
         ops.ItemsSource = Step.Operations;
@@ -94,49 +98,6 @@ public partial class MainWindow
             (steps[i], steps[j]) = (steps[j], steps[i]);
             RefreshSteps(j);
         }
-        var delay = Input("0");
-        var count = Input("1");
-        var gap = Input("0");
-        count.TextChanged += (_, _) =>
-        {
-            if (int.TryParse(count.Text, out int times))
-            {
-                if (times == 1)
-                    gap.Text = "0";
-                else if (times > 1 && gap.Text == "0")
-                    gap.Text = "30";
-            }
-        };
-        async Task Run()
-        {
-            if (busyRun || mirror is { HasExited: false })
-                throw new LinkException(L("Stop other runs and mirroring first.", "Lauf und Spiegelung zuerst beenden."));
-            var grant = Current;
-            var plan = Plan();
-            if (plan.App != grant.App)
-                throw new LinkException(L("App mismatch.", "Andere App freigegeben."));
-            if (!int.TryParse(delay.Text, out int minutes) || !int.TryParse(count.Text, out int repeats)
-                || !int.TryParse(gap.Text, out int seconds))
-                throw new LinkException(L("Use whole numbers for the schedule.", "Ganze Zahlen für die Zeitplanung eingeben."));
-            var schedule = new RunSchedule(minutes, repeats, seconds);
-            if (DateTimeOffset.UtcNow + schedule.MinimumDuration() >= grant.Expires)
-                throw new LinkException(L("Choose a start within this session.", "Start innerhalb der Sitzung wählen."));
-            if (!await Ask(L("Run this workflow?", "Diesen Ablauf starten?"),
-                $"{grant.Phone.Device.Model}   /   +{minutes} min   /   {repeats} ×   /   {seconds} s\n" + Wire.Encode(plan, true), grant.Token))
-                return;
-            busyRun = true;
-            try
-            {
-                Notify(L("Scheduled. Keep this window open.", "Geplant. Fenster geöffnet lassen."));
-                string folder = Path.Combine(Reports, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6]);
-                var runs = await schedule.Run(grant, plan, folder, n => Notify($"{plan.Name}   ·   {n} / {repeats}"));
-                bool passed = runs.Count == repeats && runs.All(x => x.Passed);
-                Notify((passed ? L("Passed", "Bestanden") : L("Failed or stopped", "Fehler oder Stopp")) + $"   ·   {runs.Count} / {repeats}   ·   " + L("Reports", "Berichte"));
-                if (page == "automate" && session == grant)
-                    Navigate("reports");
-            }
-            finally { busyRun = false; }
-        }
         return Split(Scroll(Stack(Card(Kicker(workflowApp == "" ? (selectedApp == "" ? "WORKFLOW   /   V1" : selectedApp) : workflowApp),
             title, list,
             Row(Btn("↑", () => Shift(-1)), Btn("↓", () => Shift(1)),
@@ -158,12 +119,7 @@ public partial class MainWindow
                 Notify(L("Saved in Community → Local", "Unter Community → Lokal gespeichert"));
             }, true), Btn(L("Import", "Importieren"), () => { if (Pick("Workflow|*.json") is { } path) LoadFlow(path); }),
                 Btn(L("Export", "Exportieren"), () => { if (Save("Workflow|*.json", "flow.json") is { } path) Plan().Save(path); }))),
-            Card(H(L("Run locally", "Lokal ausführen")),
-                Split(Stack(Txt(L("Start in minutes", "Start in Minuten")), delay),
-                    Split(Stack(Txt(L("Runs", "Läufe")), count), Stack(Txt(L("Gap (s)", "Pause (s)")), gap), 1), .75),
-                Row(Do(L("Review & run", "Prüfen & starten"), Run, true), Btn(L("Reports", "Berichte"), () => Navigate("reports"))),
-                Note(L("Up to 10 runs in this session. Each step needs approval. A failure ends the series.",
-                    "Bis zu 10 Läufe in der Sitzung. Jeden Schritt bestätigen. Ein Fehler beendet die Serie."))))),
+            scheduleCard)),
             Scroll(Card(H(L("Step editor", "Schritt bearbeiten")), ops,
                 Row(Btn(L("Add", "Hinzufügen"), () =>
                 {
