@@ -8,6 +8,9 @@
     <Authors>DROIDLINK contributors</Authors>
     <Deterministic>true</Deterministic>
     <DebugType>embedded</DebugType>
-    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <!-- Normalize both embedded document paths and the Source Link map in release builds. -->
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release' and Exists('$(MSBuildThisFileDirectory).git')">true</ContinuousIntegrationBuild>
+    <PathMap Condition="'$(ContinuousIntegrationBuild)' != 'true'">$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <EnableSourceLink Condition="'$(ContinuousIntegrationBuild)' != 'true'">false</EnableSourceLink>
   </PropertyGroup>
 </Project>

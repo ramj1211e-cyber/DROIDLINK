@@ -7,12 +7,11 @@ Set-Location $root
 if(!$IsWindows){throw 'Windows x64 is required for MSI packaging.'}
 if(!$Wix -or !(Test-Path "$Wix/light.exe")){throw 'Set WIX_BIN to the WiX 3.14.1 binaries folder.'}
 $Wix=(Resolve-Path $Wix).Path
-if(Test-Path (Join-Path $root '.git')){
-    $changes=git status --porcelain --untracked-files=normal
-    if($LASTEXITCODE -or $changes){throw 'Use a clean checkout. Commit reviewed source changes before packaging.'}
-    $revision=git rev-parse HEAD
-    if($LASTEXITCODE -or !$revision){throw 'Cannot determine source revision.'}
-}
+if(!(Test-Path (Join-Path $root '.git'))){throw 'Use a Git checkout with the public GitHub origin for official packages.'}
+$changes=git status --porcelain --untracked-files=normal
+if($LASTEXITCODE -or $changes){throw 'Use a clean checkout. Commit reviewed source changes before packaging.'}
+$revision=git rev-parse HEAD
+if($LASTEXITCODE -or !$revision){throw 'Cannot determine source revision.'}
 if(!$SkipTests){& "$PSScriptRoot/check.ps1"}
 $version='0.1.1'
 $out="$root/artifacts/release"
@@ -37,6 +36,7 @@ if($revision){
         if($actual -ne "$version+$revision"){throw "Unexpected version for $name ($actual)"}
     }
 }
+& "$PSScriptRoot/verify-symbols.ps1" -Payload $payload -Revision $revision
 $zip="$out/DROIDLINK-$version-win-x64.zip"
 $msi="$out/DROIDLINK-$version-win-x64.msi"
 # Keep ZIP order and timestamps stable across repeat builds.

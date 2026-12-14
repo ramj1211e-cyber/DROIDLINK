@@ -23,6 +23,7 @@ Expand-Archive "$dir\DROIDLINK-0.1.1-win-x64.zip" "$work\zip"
 $executable=(Get-ChildItem "$work\msi" -Recurse -Filter droidlink.exe).FullName
 if(!$executable){throw "CLI missing"}
 $base=Split-Path $executable
+& "$PSScriptRoot/verify-symbols.ps1" -Payload $base
 $files=Get-ChildItem "$work\zip" -File -Recurse
 if($files.Count -ne (Get-ChildItem $base -File -Recurse).Count){throw "Payload count mismatch"}
 foreach($file in $files){
