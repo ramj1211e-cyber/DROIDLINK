@@ -11,7 +11,7 @@ using System.Windows.Media;
 using DroidLink;
 using DroidLink.Desktop;
 
-static class Program
+static partial class Program
 {
     static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
@@ -109,6 +109,7 @@ static class Program
         arrange(960);
         Check((string)actions[0].Content == "English" && PathWorks(stop, actions[0]) &&
             settings.VerticalOffset > 0 && LeavesPage(actions[^1]), "Settings keeps keyboard entry, scrolling and exit");
+        DeviceViews(window, arrange, de, GoesTo);
         Check(!window.IsLoaded && Keyboard.FocusedElement == null, "No live window or keyboard capture");
         source.RootVisual = null;
     }
