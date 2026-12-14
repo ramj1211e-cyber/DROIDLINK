@@ -8,14 +8,14 @@ param(
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'The MSI contract check requires Windows.' }
 . "$PSScriptRoot/windows-package-contract.ps1"
+. "$PSScriptRoot/release-manifest.ps1"
 
 $msiFile = Get-Item -LiteralPath $Msi
 $directory = Get-Item -LiteralPath $Payload
 if ($msiFile.PSIsContainer -or $msiFile.Extension -ne '.msi' -or !$directory.PSIsContainer) {
     throw 'Specify a trusted MSI and its unpacked application folder.'
 }
-$project = [xml](Get-Content -LiteralPath "$PSScriptRoot/../Directory.Build.props" -Raw)
-$version = $project.Project.PropertyGroup.Version
+$version = Get-ReleaseVersion
 $contract = Read-MsiContract $msiFile.FullName
 Assert-MsiContract $contract $directory.FullName $version
 
