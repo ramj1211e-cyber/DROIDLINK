@@ -1,11 +1,6 @@
 name: Build and verify
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-  pull_request:
+  # Optional for forks or accounts with hosted runners. Local checks are the release gate.
   workflow_dispatch:
 
 permissions:
