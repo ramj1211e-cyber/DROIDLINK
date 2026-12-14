@@ -17,7 +17,7 @@ Device identifiers are private. Choose only a dedicated emulator you control. Do
 
 ```sh
 serial=emulator-5554
-apk=../DROIDLINK-0.1.1-demo.apk
+apk=../DROIDLINK-0.1.2-demo.apk
 sha256sum "$apk"
 # After verifying the file, use its hash to pin the installation and the test.
 digest=$(sha256sum "$apk" | cut -d' ' -f1)
