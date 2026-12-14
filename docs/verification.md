@@ -1,4 +1,6 @@
-# Verification record · 0.1.0
+# Verification record · 0.1.x
+
+0.1.1 corrects the packaging process. The initial 0.1.0 Windows bundle carried the previous Git revision in assembly metadata. Its public files matched the published hashes, but rebuilding from its final commit produced a different ZIP. The operator-level functions and Android applications are unchanged. The public 0.1.0 files remain available for comparison.
 
 Tested on 14 December 2026. This is an early-access Windows build. The following is a record of actual work, not a compatibility guarantee.
 

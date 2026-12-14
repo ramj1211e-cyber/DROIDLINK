@@ -6,7 +6,7 @@
 
 Connect an Android device to a Windows desktop, inspect a screen, record a repeatable test and let a local MCP client request individual actions. The desktop, CLI and automation engine share the same Android operations. No DROIDLINK account, backend, subscription, analytics or model key.
 
-**0.1.0 · early access** · [Website](https://ramj1211e-cyber.github.io/DROIDLINK/) · [Download](https://github.com/ramj1211e-cyber/DROIDLINK/releases) · [Deutsch](docs/de.md) · [Evidence and limitations](docs/verification.md) · [Security](SECURITY.md)
+**0.1.1 · early access** · [Website](https://ramj1211e-cyber.github.io/DROIDLINK/) · [Download](https://github.com/ramj1211e-cyber/DROIDLINK/releases) · [Deutsch](docs/de.md) · [Evidence and limitations](docs/verification.md) · [Security](SECURITY.md)
 
 ![DROIDLINK showing the offline registration app on an Android emulator](docs/assets/control.png)
 

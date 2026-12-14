@@ -110,7 +110,7 @@ internal static class Mcp
                         serverInfo = new
                         {
                             name = "droidlink",
-                            version = "0.1.0"
+                            version = "0.1.1"
                         },
                         capabilities = new
                         {

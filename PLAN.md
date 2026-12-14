@@ -9,6 +9,7 @@ Progress is recorded here and in the Git history. Release evidence belongs in do
 - [x] Inspect Windows desktop and review compact, light and dark layouts.
 - [x] Verify optional mobile approval state and validate the example library.
 - [x] Build installer, validate clean extraction and document release limits.
-- [ ] Confirm the public release assets and hosted Pages deployment.
+- [x] Confirm the public 0.1.0 release assets by SHA-256 and hosted Pages deployment by HTTP.
+- [x] Add provenance checks after the clean checkout audit found stale assembly revision metadata.
 
 GitHub Actions is unavailable to the maintainer. The release gate is a local script. No VPS or continuous remote access is required.

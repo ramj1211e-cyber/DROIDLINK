@@ -32,6 +32,8 @@ For desktop UI checks build Debug, install the same demo and run the Debug deskt
 
 ## Package
 
+Build official releases from a clean Git checkout. The script verifies embedded assembly versions against HEAD, so an uncommitted source tree is rejected. For ZIP reproduction use the same release commit, repository origin, SDK, platform and PowerShell version. A source ZIP without Git metadata cannot reproduce the Git revision in the assemblies. The 0.1.1 bundle reuses the unchanged 0.1.0 Android test fixtures.
+
 ```powershell
 ./scripts/package.ps1 -Wix $env:WIX_BIN
 ./scripts/verify-release.ps1
@@ -44,4 +46,4 @@ Builds are repeatable from source. PE compilation uses deterministic options. By
 
 ## Publishing
 
-Review the release gate and sanitized screenshots. Commit reviewed files only and create tag v0.1.0 at the reviewed commit. Upload the five files from artifacts/release as a GitHub prerelease. Verify public asset sizes and digests. Serve docs/ statically. GitHub Pages can use main /docs with .nojekyll, subject to GitHub's built-in deployment availability. No Actions YAML is required. If Pages deployment is unavailable, the same folder can be served by a static HTTP server. No database or credentials are required.
+Review the release gate and sanitized screenshots. Commit reviewed files only and create tag v0.1.1 at the reviewed commit. Upload the five files from artifacts/release as a GitHub prerelease. Verify public asset sizes and digests. Serve docs/ statically. GitHub Pages can use main /docs with .nojekyll, subject to GitHub's built-in deployment availability. No Actions YAML is required. If Pages deployment is unavailable, the same folder can be served by a static HTTP server. No database or credentials are required.

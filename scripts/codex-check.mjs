@@ -45,7 +45,7 @@ createInterface({input:child.stdout}).on('line',line=>{
   }
 });
 try{
-  const init=await rpc('initialize',{clientInfo:{name:'droidlink_check',title:'DROIDLINK',version:'0.1.0'},capabilities:{experimentalApi:true}});
+  const init=await rpc('initialize',{clientInfo:{name:'droidlink_check',title:'DROIDLINK',version:'0.1.1'},capabilities:{experimentalApi:true}});
   console.log(init.userAgent?.split(' ')[0]);
   send({method:'initialized'});
   const {thread}=await rpc('thread/start',{ephemeral:true,cwd:home,approvalPolicy:'never',sandbox:'read-only'});

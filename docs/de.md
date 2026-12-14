@@ -1,11 +1,11 @@
 # DROIDLINK auf Deutsch
 
-**Give your AI a smartphone.** DROIDLINK verbindet Windows lokal mit einem Android-Gerät. Du kannst einen Test aufzeichnen und ein KI-Programm über MCP einzelne Aktionen anfragen lassen. Die erste Version 0.1.0 ist eine frühe Veröffentlichung für Testgeräte.
+**Give your AI a smartphone.** DROIDLINK verbindet Windows lokal mit einem Android-Gerät. Du kannst einen Test aufzeichnen und ein KI-Programm über MCP einzelne Aktionen anfragen lassen. Version 0.1.1 ist eine frühe Veröffentlichung für Testgeräte.
 
 ## Installation
 
 1. Installiere auf Windows x64 die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) für x64. Lade die [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) für Windows und entpacke den vollständigen Ordner.
-2. Lade die MSI, die Demo-APK und SHA256SUMS.txt aus den [Releases](https://github.com/ramj1211e-cyber/DROIDLINK/releases). Vergleiche in PowerShell die Prüfsumme über `Get-FileHash .\DROIDLINK-0.1.0-win-x64.msi`. Der Installer besitzt keine kommerzielle Code-Signatur. Bei abweichendem Hash abbrechen. Alternativ die ZIP vollständig entpacken und DroidLink.Desktop.exe starten.
+2. Lade die MSI, die Demo-APK und SHA256SUMS.txt aus den [Releases](https://github.com/ramj1211e-cyber/DROIDLINK/releases). Vergleiche in PowerShell die Prüfsumme über `Get-FileHash .\DROIDLINK-0.1.1-win-x64.msi`. Der Installer besitzt keine kommerzielle Code-Signatur. Bei abweichendem Hash abbrechen. Alternativ die ZIP vollständig entpacken und DroidLink.Desktop.exe starten.
 3. DROIDLINK im Startmenü öffnen. Unter **Einstellungen** Deutsch und bei Bedarf **adb.exe** aus platform-tools wählen.
 4. Am Testgerät unter Einstellungen → Telefoninfo siebenmal auf Buildnummer tippen. Bei Samsung zuerst Softwareinformationen öffnen. In den Entwickleroptionen USB-Debugging aktivieren. Mit einem Datenkabel verbinden, den Computer prüfen und den Debugging-Dialog am Telefon bestätigen.
 5. Bei WLAN ab Android 11 im privaten Netz „Debugging über WLAN“ einschalten. **Einrichtung** öffnen. Unter „Mit Kopplungscode koppeln“ IP und Port sowie den sechsstelligen Code übernehmen. Danach die Adresse mit dem **anderen Port** aus der WLAN-Debugging-Hauptansicht unter Verbinden eingeben. Keine Freigaben am Router konfigurieren.

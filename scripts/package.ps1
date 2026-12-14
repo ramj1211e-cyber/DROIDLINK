@@ -7,8 +7,14 @@ Set-Location $root
 if(!$IsWindows){throw 'Windows x64 is required for MSI packaging.'}
 if(!$Wix -or !(Test-Path "$Wix/light.exe")){throw 'Set WIX_BIN to the WiX 3.14.1 binaries folder.'}
 $Wix=(Resolve-Path $Wix).Path
+if(Test-Path (Join-Path $root '.git')){
+    $changes=git status --porcelain --untracked-files=normal
+    if($LASTEXITCODE -or $changes){throw 'Use a clean checkout. Commit reviewed source changes before packaging.'}
+    $revision=git rev-parse HEAD
+    if($LASTEXITCODE -or !$revision){throw 'Cannot determine source revision.'}
+}
 if(!$SkipTests){& "$PSScriptRoot/check.ps1"}
-$version='0.1.0'
+$version='0.1.1'
 $out="$root/artifacts/release"
 $build="$root/artifacts/pkg-$([guid]::NewGuid().ToString('N'))"
 $payload="$build/app"
@@ -21,12 +27,24 @@ Copy-Item LICENSE,NOTICE,THIRD_PARTY.md,README.md $payload
 Copy-Item docs/de.md "$payload/Handbuch.md"
 Copy-Item schemas "$payload/schemas" -Recurse
 Copy-Item licenses "$payload/licenses" -Recurse
+foreach($name in 'LICENSE','NOTICE','README.md','THIRD_PARTY.md','Handbuch.md','licenses/dotnet.txt'){
+    $path=Join-Path $payload $name
+    [IO.File]::WriteAllText($path,[IO.File]::ReadAllText($path).Replace("`r`n","`n"))
+}
+if($revision){
+    foreach($name in 'DroidLink.Desktop.dll','DroidLink.Core.dll','droidlink.dll'){
+        $actual=(Get-Item "$payload/$name").VersionInfo.ProductVersion
+        if($actual -ne "$version+$revision"){throw "Unexpected version for $name ($actual)"}
+    }
+}
 $zip="$out/DROIDLINK-$version-win-x64.zip"
 $msi="$out/DROIDLINK-$version-win-x64.msi"
 # Keep ZIP order and timestamps stable across repeat builds.
 $archive=[IO.Compression.ZipArchive]::new([IO.File]::Create($zip),[IO.Compression.ZipArchiveMode]::Create)
 try{
-    $files=Get-ChildItem $payload -Recurse -File | Sort-Object FullName
+    [string[]]$paths=(Get-ChildItem $payload -Recurse -File).FullName
+    [Array]::Sort($paths,[StringComparer]::Ordinal)
+    $files=$paths | ForEach-Object {Get-Item -LiteralPath $_}
     foreach($file in $files){
         $relative=[IO.Path]::GetRelativePath($payload,$file.FullName).Replace('\','/')
         $entry=$archive.CreateEntry($relative)
@@ -68,7 +86,7 @@ if($LASTEXITCODE){throw "WiX link failed"}
 foreach($name in 'demo','mobile'){
     Copy-Item "artifacts/droidlink-$name.apk" "$out/DROIDLINK-$version-$name.apk"
 }
-Get-ChildItem $out -File | Where-Object Name -Match '^DROIDLINK-0\.1\.0-.*\.(msi|zip|apk)$' | Sort-Object Name | ForEach-Object {
+Get-ChildItem $out -File | Where-Object Name -Match '^DROIDLINK-0\.1\.1-.*\.(msi|zip|apk)$' | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.Name)"
 } | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
 Get-Content "$out/SHA256SUMS.txt"
