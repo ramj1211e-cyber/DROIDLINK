@@ -4,9 +4,9 @@ using System.Text.RegularExpressions;
 namespace DroidLink;
 
 /// <summary>A bounded, local operator grant. Never constructed from a workflow or MCP arguments.</summary>
-public sealed class AutonomyGrant
+public sealed partial class AutonomyGrant
 {
-    // Only the reviewed, offline Lab binary has a write profile. A matching package name alone is insufficient.
+    // Only this reviewed binary has the registration profile. Developer test plans use a separate app-owned channel.
     public const string RegistrationHash = "725B2DF48607FE6EACF29347A58F4681C7C7DA95FC0BCDB39F5A053128B075A3";
     static readonly string[] Form = ["label:alias", "label:register", "label:reset", "label:status"];
     static readonly string[] Results = ["Ready for input", "Use 3 to 24 letters or digits", "Registration passed"];
@@ -18,7 +18,7 @@ public sealed class AutonomyGrant
     public int Maximum { get; }
     public ReadOnlyCollection<string> Operations { get; }
     public ReadOnlyCollection<string> Markers { get; }
-    public string Mission => Registration ? "Offline registration" : "Check approved test markers";
+    public string Mission => TestPlan != null ? "Developer test plan" : Registration ? "Offline registration" : "Check approved test markers";
     public static string TestNames => string.Join(", ", Aliases);
 
     public AutonomyGrant(string app, string sha256, int minutes, int maximum, bool open, bool tap, bool type,
@@ -57,6 +57,11 @@ public sealed class AutonomyGrant
     public void Authorize(Step step, int used)
     {
         step.Validate();
+        if (TestPlan != null)
+        {
+            TestPlan.Authorize(step, used);
+            return;
+        }
         if (used < 0 || used >= Maximum || !Operations.Contains(step.Op) || step.When != null ||
             step.Retries != 0 || step.ContinueOnError || step.Points != null)
             throw new DeniedException("Outside the approved test scope.");

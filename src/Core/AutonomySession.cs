@@ -13,7 +13,10 @@ public sealed partial class Session
         operations = grant.Operations,
         markers = grant.Markers,
         aliases = grant.Operations.Contains("text") ? AutonomyGrant.TestNames : null,
-        rule = grant.Registration
+        steps = grant.TestPlan?.AgentSteps,
+        rule = grant.TestPlan != null
+            ? "Use act exactly once per step in the listed order. Start with the first assertion. No inspect, text, coordinates or retries. Stop after the last assertion."
+            : grant.Registration
             ? "Use open first if granted. Tap label:alias before text. Assert a result with target label:status and value equal to its exact text. Unexpected requests end the session."
             : "Only inspect and assert an exact marker from the list, without value. Unexpected requests end the session."
     } : null;
@@ -29,6 +32,7 @@ public sealed partial class Session
     {
         var grant = Autonomy!;
         await Gate(ct);
+        await grant.VerifyEmulator(Phone, ct);
         await Phone.VerifyUserApp(App, ct);
         var user = await Phone.Shell(ct, "am", "get-current-user");
         if (!int.TryParse(user, out var u) || u < 0 || androidUser != null && user != androidUser)
@@ -51,7 +55,9 @@ public sealed partial class Session
         try
         {
             await VerifyPinnedApp(link.Token);
-            if (used == 0 && Permits("open"))
+            if (Autonomy.TestPlan is { } plan)
+                await VerifyTestView(plan, used, link.Token);
+            else if (used == 0 && Permits("open"))
             {
                 if (!await Phone.IsLauncherOrTarget(App, link.Token))
                     throw new DeniedException("Start from the unlocked launcher or approved test app.");
@@ -78,6 +84,8 @@ public sealed partial class Session
         void Audit(string state) => log?.Invoke(new(DateTimeOffset.Now, source, step.Op, $"{sequence}/{grant.Maximum} {state}"));
         Audit("checking");
         await VerifyPinnedApp(ct);
+        if (grant.TestPlan is { } plan)
+            return await RunTestPlan(plan, sequence - 1, ct);
         List<Element> view;
         if (step.Op == "open")
         {
