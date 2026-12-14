@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 — 2026-12-14 · Compare runs and test your own QA build
 
+- Compare two saved runs offline in Reports or with the CLI. Review new failures, recoveries and lost coverage without sharing screenshots or raw report details.
+- Approve one experimental, fixed developer test plan for your own test-only Android build on a disposable emulator. Only the reviewed, live MCP connection can use it. Update Desktop and CLI together; the 0.1.1 bridge is incompatible. The Counter sample is built separately from source.
+- Preview a finite series of workflow runs, check the session time budget and cancel the remaining runs without revoking the session.
+- Check wireless ADB readiness and require fresh device selection after disconnects. Improve keyboard navigation and text resizing in the Windows setup guide.
 - Prefer an unambiguous nested control when recording a tap; ask before using coordinates when controls overlap or share selectors. Reject obstructed selector centers during recording and replay. Recheck the UI before recording a reviewed coordinate and discard pending taps when the recording or session ends.
+- Check MSI compatibility and ZIP parity against the reviewed revision. Windows downloads remain unsigned. The demo and Mobile APKs are unchanged from 0.1.1.
 
 ## 0.1.1 — 2026-12-14 · Test a form with Codex
 

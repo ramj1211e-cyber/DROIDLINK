@@ -6,7 +6,7 @@
 
 Does your form reject an empty name? Does a valid one still work after an update? DROIDLINK connects a real Android device or emulator to your Windows desktop. Inspect controls, save a test, replay it after each build and share a small report with the team. No DROIDLINK account, subscription or telemetry.
 
-**0.1.1** · [Website](https://ramj1211e-cyber.github.io/DROIDLINK/) · **[Download for Windows x64](https://github.com/ramj1211e-cyber/DROIDLINK/releases/latest)** · [Deutsch](docs/de.md) · [Evidence and limitations](docs/verification.md) · [Security](SECURITY.md)
+**0.1.2** · [Website](https://ramj1211e-cyber.github.io/DROIDLINK/) · **[Download for Windows x64](https://github.com/ramj1211e-cyber/DROIDLINK/releases/latest)** · [Deutsch](docs/de.md) · [Evidence and limitations](docs/verification.md) · [Security](SECURITY.md)
 
 ![DROIDLINK showing the offline registration app on an Android emulator](docs/assets/control.png)
 
@@ -24,7 +24,7 @@ Open **Agents**, copy the Codex command into PowerShell in a trusted project and
 
 > Use only DROIDLINK. Read the device grant. Open the demo, inspect it and test the empty registration form. Verify the error. Tap the alias field, enter one approved test name and submit. Assert the exact status and tell me what changed.
 
-In the recorded test, Codex verified **Use 3 to 24 letters or digits**, entered **Nova42** and verified **Registration passed**. The demo creates no account. On your own apps use individually approved actions, or limit unattended checks to the presence of pre-approved test markers. [Connect and set limits](docs/agents.md).
+In the recorded test, Codex verified **Use 3 to 24 letters or digits**, entered **Nova42** and verified **Registration passed**. The demo creates no account. On your own apps use individually approved actions or pre-approved marker checks. Version 0.1.2 also offers an experimental [fixed developer test plan](https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/test-apps.md) for your own test-only build on a disposable emulator. Update Desktop and CLI together. [Connect and set limits](docs/agents.md).
 
 <details>
 <summary>Watch the real Codex test on Android 11 (12 seconds, 8× speed)</summary>
