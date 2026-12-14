@@ -17,7 +17,8 @@ public partial class MainWindow
                 Card(Kicker("MCP   /   " + L("AUTONOMY ON", "AUTONOMIE AKTIV")),
                     H(active.TestPlan != null ? L("Developer test plan", "Entwickler-Testplan") :
                         active.Registration ? L("Offline registration", "Offline-Registrierung") : L("Check markers", "Merkmale prüfen")),
-                    Note(scope.Phone.Device.Model + "\n" + scope.App),
+                    Note(scope.Phone.Device.Model + "\n" + scope.App +
+                        (active.Client is { } owner ? "\n" + L("MCP connection: ", "MCP-Verbindung: ") + owner.Label : "")),
                     budget, Note(L("Expires at ", "Endet um ") + scope.Expires.LocalDateTime.ToString("HH:mm:ss")),
                     Note(string.Join("   ·   ", active.Operations)),
                     Btn(L("Stop and revoke", "Stoppen und widerrufen"), () => EmergencyClick(this, new()), true)),
@@ -48,11 +49,26 @@ public partial class MainWindow
         var usePlan = Toggle(L("I own this test-only APK. Use its ordered test on my disposable QA emulator.",
             "Dies ist meine eigene Test-APK. Ihren Testplan auf meinem isolierten Einweg-Emulator ausführen."));
         usePlan.Visibility = eligible ? Visibility.Visible : Visibility.Collapsed;
-        usePlan.Checked += (_, _) => markers.IsEnabled = false;
-        usePlan.Unchecked += (_, _) => markers.IsEnabled = true;
+        var connectionTitle = L("MCP connection", "MCP-Verbindung");
+        var connection = Input(help: "XXXX-XXXX-XXXX");
+        connection.MaxLength = 14;
+        connection.CharacterCasing = CharacterCasing.Upper;
+        System.Windows.Automation.AutomationProperties.SetName(connection, connectionTitle);
+        var pairing = Stack(Note(L(
+            "Call devices in your trusted MCP client. Even when access is off, it shows a connection label. Enter it here and keep that client open.",
+            "Im vertrauten MCP-Client devices aufrufen. Auch ohne Freigabe erscheint eine Kennung. Hier eingeben und den Client geöffnet lassen.")),
+            Txt(connectionTitle), connection);
+        pairing.Visibility = Visibility.Collapsed;
+        usePlan.Checked += (_, _) => { markers.IsEnabled = false; pairing.Visibility = Visibility.Visible; };
+        usePlan.Unchecked += (_, _) =>
+        {
+            markers.IsEnabled = true;
+            pairing.Visibility = Visibility.Collapsed;
+            connection.Clear();
+        };
         var settings = demo ? Stack(launch, tap, type, Note(AutonomyGrant.TestNames)) :
             Stack(Note(L("Keep the test app open. Enter up to 12 exact id: or label:droidlink.test. selectors, one per line.",
-                "Test-App geöffnet lassen. Bis zu 12 genaue Selektoren mit id: oder label:droidlink.test. eingeben, einen pro Zeile.")), markers, usePlan);
+                "Test-App geöffnet lassen. Bis zu 12 genaue Selektoren mit id: oder label:droidlink.test. eingeben, einen pro Zeile.")), markers, usePlan, pairing);
         tap.Unchecked += (_, _) => { type.IsChecked = false; type.IsEnabled = false; };
         tap.Checked += (_, _) => type.IsEnabled = true;
         var help = L("The pinned Lab can test the form and reset its temporary alias. Other test apps allow read-only checks of approved markers. No screenshots, coordinates, logs, arbitrary typing or installations.",
@@ -67,16 +83,22 @@ public partial class MainWindow
             if (!int.TryParse(minutes.Text, out int duration) || !int.TryParse(actionsLimit.Text, out int maximum))
                 throw new LinkException(L("Enter whole numbers.", "Ganze Zahlen eingeben."));
             var target = scope.Phone;
-            var ct = scope.Token;
+            Broker.Connection? client = null;
+            if (eligible && usePlan.IsChecked == true)
+                client = broker.Find(connection.Text.Trim()) ?? throw new DeniedException(L(
+                    "Call devices and enter the current MCP connection label.",
+                    "devices aufrufen und die aktuelle Kennung der MCP-Verbindung eingeben."));
+            using var review = CancellationTokenSource.CreateLinkedTokenSource(scope.Token, client?.Closed ?? CancellationToken.None);
+            var ct = review.Token;
             var fingerprint = await target.Version(scope.App, ct);
             if (demo && fingerprint.Sha256.ToUpperInvariant() != AutonomyGrant.RegistrationHash)
                 throw new DeniedException(L("Install the reviewed release demo for autonomous input.", "Für autonome Eingaben die geprüfte Demo aus dem Release installieren."));
             AutonomyGrant grant;
-            if (eligible && usePlan.IsChecked == true)
+            if (client != null)
             {
                 if (Pick("Test APK|*.apk") is not { } path) return;
                 var plan = await TestAppPlan.Read(path, scope.App, fingerprint.Sha256, ct);
-                grant = await AutonomyGrant.PrepareTestApp(target, plan, duration, maximum, ct);
+                grant = await AutonomyGrant.PrepareTestApp(target, plan, duration, maximum, client, ct);
             }
             else
                 grant = new AutonomyGrant(scope.App, fingerprint.Sha256, duration, maximum,
@@ -92,14 +114,18 @@ public partial class MainWindow
                     || !await target.MobileActive(nonce, ct))
                     throw new DeniedException(L("Mobile approval absent.", "Mobile-Freigabe fehlt."));
             }
-            var detail = $"{target.Device.Model}   /   {target.Device.Serial}\n{scope.App}\n{grant.Maximum} ×   /   {duration} min\n" +
+            var detail = (client == null ? "" : L("Only MCP connection: ", "Nur diese MCP-Verbindung: ") + client.Label + "\n") +
+                $"{target.Device.Model}   /   {target.Device.Serial}\n{scope.App}\n{grant.Maximum} ×   /   {duration} min\n" +
                 string.Join(", ", grant.Operations) + "\n" + (grant.TestPlan?.Summary ?? string.Join(", ", grant.Markers)) + "\n" +
                 (grant.TestPlan != null ? L("Only authorize safe, offline test handlers you wrote and reviewed.\n",
                     "Nur selbst geschriebene und geprüfte, harmlose Offline-Testaktionen freigeben.\n") : "") +
                 (grant.Operations.Contains("text") ? AutonomyGrant.TestNames + "\n" : "") +
                 "SHA-256\n" + grant.Sha256 + "\n\n" +
-                L("All local MCP clients can use this grant without individual prompts. Only approved test results can leave the desktop. Your provider may receive them. Keep one trusted client open.",
-                    "Alle lokalen MCP-Clients dürfen diese Freigabe ohne Einzelabfrage nutzen. Nur freigegebene Testergebnisse können zum Anbieter gelangen. Nur einen vertrauten Client geöffnet lassen.");
+                (client != null
+                    ? L("Match the label in your trusted client. This grant ends on disconnect. The client's provider may receive approved test results.",
+                        "Kennung im vertrauten Client abgleichen. Beim Trennen endet die Freigabe. Der Anbieter kann freigegebene Testergebnisse erhalten.")
+                    : L("All local MCP clients can use this grant without individual prompts. Only approved test results can leave the desktop. Your provider may receive them. Keep one trusted client open.",
+                        "Alle lokalen MCP-Clients dürfen diese Freigabe ohne Einzelabfrage nutzen. Nur freigegebene Testergebnisse können zum Anbieter gelangen. Nur einen vertrauten Client geöffnet lassen."));
             if (!await Ask(L("Authorize this test?", "Diesen Test freigeben?"), detail, ct)) return;
             ct.ThrowIfCancellationRequested();
             await ActivateAutonomy(scope, grant, nonce);
@@ -125,6 +151,7 @@ public partial class MainWindow
     {
         if (previous != session || !previous.Active || busyRun || recording || mirror is { HasExited: false })
             throw new DeniedException("Session changed.");
+        grant.Client?.Closed.ThrowIfCancellationRequested();
         var target = previous.Phone;
         Revoke();
         selectedApp = grant.App;
@@ -135,6 +162,7 @@ public partial class MainWindow
         {
             await limited.CheckAutonomy(ct);
             ct.ThrowIfCancellationRequested();
+            limited.Token.ThrowIfCancellationRequested();
             session = limited;
             agents = true;
             mobileNonce = nonce ?? "";

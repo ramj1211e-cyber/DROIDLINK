@@ -29,7 +29,9 @@ public sealed partial class Session : IDisposable
     {
         get;
     }
-    public bool Active => !stop.IsCancellationRequested;
+    // A suspended PC can delay the relative timeout. Never extend the reviewed wall-clock deadline.
+    public bool Active => !stop.IsCancellationRequested &&
+        (Autonomy?.Client is not { } client || client.Active && DateTimeOffset.UtcNow < Expires);
     public CancellationToken Token => stop.Token;
     public DateTimeOffset Expires
     {
@@ -62,6 +64,11 @@ public sealed partial class Session : IDisposable
         }
         Expires = DateTimeOffset.UtcNow + lifetime;
         stop.CancelAfter(lifetime);
+        if (Autonomy?.Client is { } client)
+        {
+            var watch = client.Closed.Register(Stop);
+            Token.Register(() => watch.Unregister());
+        }
     }
     public static bool LabSafe(Step step) => step.Op switch
     {
@@ -74,6 +81,7 @@ public sealed partial class Session : IDisposable
     public void Dispose() => Stop();
     async Task Gate(CancellationToken ct)
     {
+        if (!Active) Stop();
         Token.ThrowIfCancellationRequested();
         ct.ThrowIfCancellationRequested();
         if (interlock != null)
@@ -85,6 +93,8 @@ public sealed partial class Session : IDisposable
             }
             catch { Stop(); throw; }
         }
+        if (!Active) Stop();
+        Token.ThrowIfCancellationRequested();
         ct.ThrowIfCancellationRequested();
     }
     public async Task<Outcome> RequestInstall(Func<CancellationToken, Task<Outcome>> install, CancellationToken cancel)
@@ -106,8 +116,12 @@ public sealed partial class Session : IDisposable
         }
         finally { mutex.Release(); }
     }
-    public async Task<Outcome> Execute(Step input, Origin source, CancellationToken cancel = default)
+    public Task<Outcome> Execute(Step input, Origin source, CancellationToken cancel = default) =>
+        Execute(input, source, cancel, null);
+
+    internal async Task<Outcome> Execute(Step input, Origin source, CancellationToken cancel, Broker.Connection? client)
     {
+        if (!Accepts(client)) throw new DeniedException("No active grant.");
         var step = input with
         {
             Points = input.Points?.ToArray()

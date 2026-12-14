@@ -1,6 +1,7 @@
 using DroidLink;
 using System.Text.Json;
 
+if (await ClientConsentChecks.Respond(args)) return;
 if (WirelessChecks.Respond(args)) return;
 if (SelectorChecks.Respond(args)) return;
 

@@ -8,8 +8,9 @@ public sealed partial class AutonomyGrant
     readonly Guid approvedBoot;
     int claimed;
     public TestAppPlan? TestPlan { get; }
+    public Broker.Connection? Client { get; }
 
-    AutonomyGrant(TestAppPlan plan, Phone target, Guid boot, int minutes, int maximum)
+    AutonomyGrant(TestAppPlan plan, Phone target, Guid boot, int minutes, int maximum, Broker.Connection client)
     {
         if (minutes is < 1 or > 10 || maximum is < 1 or > 40 || maximum < plan.Steps.Count)
             throw new DeniedException("Use 1–10 minutes and an action budget large enough for the entire plan (40 maximum).");
@@ -20,23 +21,28 @@ public sealed partial class AutonomyGrant
         Markers = Array.AsReadOnly(plan.Steps.Select(s => s.Target!).Distinct(StringComparer.Ordinal).ToArray());
         Operations = Array.AsReadOnly(new[] { "assert", "tap" });
         TestPlan = plan;
+        Client = client;
         approvedEmulator = target;
         approvedBoot = boot;
     }
 
     /// <summary>Local operator only. Pin before review; a new session must reverify before every step.</summary>
-    public static async Task<AutonomyGrant> PrepareTestApp(Phone target, TestAppPlan plan, int minutes, int maximum, CancellationToken ct = default)
+    public static async Task<AutonomyGrant> PrepareTestApp(Phone target, TestAppPlan plan, int minutes, int maximum,
+        Broker.Connection client, CancellationToken ct = default)
     {
-        var boot = await target.TestBoot(plan.App, ct);
-        var installed = await target.ReadVersion(plan.App, true, ct);
+        if (client?.Active != true) throw new DeniedException("Select a connected MCP client.");
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(client.Closed, ct);
+        var boot = await target.TestBoot(plan.App, pending.Token);
+        var installed = await target.ReadVersion(plan.App, true, pending.Token);
         if (!plan.Sha256.Equals(installed.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new DeniedException("Install the exact test APK you selected.");
-        return new AutonomyGrant(plan, target, boot, minutes, maximum);
+        pending.Token.ThrowIfCancellationRequested();
+        return new AutonomyGrant(plan, target, boot, minutes, maximum, client);
     }
 
     internal void Claim(Phone target)
     {
-        if (TestPlan != null && (approvedEmulator != target || Interlocked.Exchange(ref claimed, 1) != 0))
+        if (TestPlan != null && (approvedEmulator != target || Client?.Active != true || Interlocked.Exchange(ref claimed, 1) != 0))
             throw new DeniedException("This grant belongs to one session on the approved emulator.");
     }
 
@@ -91,6 +97,9 @@ public sealed partial class Phone
 
 public sealed partial class Session
 {
+    internal bool Accepts(Broker.Connection? client) => Autonomy?.TestPlan == null ||
+        client is { Active: true } && ReferenceEquals(client, Autonomy.Client);
+
     async Task VerifyTestView(TestAppPlan plan, int index, CancellationToken ct)
     {
         plan.CheckView(await Phone.Inspect(App, ct, restricted: true), index);
