@@ -36,3 +36,15 @@ Optional when is another selector. No match skips the step. Optional retries (0�
 Limits include 128 KiB per import, 100 steps, name length 1–80, selector length up to 240 and 180 seconds total declared delays. Unknown properties, duplicate keys, newer versions and invalid operations fail. Schema checks do not replace runtime limits, device policy or review. Review imported text before use and never place credentials in a file.
 
 Each run produces report.json, updated after each step, plus explicit screenshot and diagnostic artifacts. See [report schema](../schemas/report-v1.schema.json). Preserve the tested APK hash, reviewed flow and report together when filing a reproducible bug. Do not publish private content.
+
+## Preview and run a finite series
+
+In **Automations → Run locally**, review a workflow on a disposable test device and set a start delay (0–14 minutes), count (1–10 runs) and gap (1–300 seconds for repeats, 0 for one run). These choices are local to the current review. They are **not** embedded in the workflow file and do not start a service.
+
+The preview shows the earliest start of each run relative to approval. It counts the initial delay, each gap **after** a completed run, and every unconditional `wait` in the workflow. For example, with a one-minute delay, three runs, ten-second gaps and five seconds of mandatory waits per run, the earliest starts are +60, +75 and +90 seconds. Minimum duration is 95 seconds. Allow extra time for prompts, device actions, retries and conditional waits.
+
+Choose **Review & run** to inspect the approved app, timing and steps. Keep the desktop open. Each action still needs approval. A run must pass before the next one is scheduled; failures, denials, loss of a grant or insufficient session time stop further repeats. The active view shows progress and how many runs remain. Returning to Automations restores the active view, not a second run.
+
+- **Cancel series** interrupts the series without revoking the session. During an approval prompt, choose **Deny** to stop. **Stop (Esc)** revokes the session. Neither can undo an Android action already dispatched.
+- Each started run has a separate local report under **Reports**. Cancellation before the first run creates none; cancelling during a gap preserves earlier reports. A stopped run is not a pass.
+- In .NET, `RunSchedule.Preview(flow)` calculates the bounds without a device. `RunWithProgress` reports waiting, running, saved reports and insufficient-time stops. The existing `Run` API remains available. Check both the returned count and each report's `Passed` value. No schedule automatically renews a grant.
