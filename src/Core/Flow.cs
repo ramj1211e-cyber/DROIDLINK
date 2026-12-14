@@ -5,68 +5,89 @@ using System.Text.RegularExpressions;
 
 namespace DroidLink;
 
-public static class Wire {
-    public static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.General) {
-        PropertyNamingPolicy=JsonNamingPolicy.CamelCase,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
-        MaxDepth=20,AllowDuplicateProperties=false,DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull
+public static class Wire
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        MaxDepth = 20,
+        AllowDuplicateProperties = false,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
-    public static string Encode<T>(T value,bool pretty=false)=>JsonSerializer.Serialize(value,pretty?new(Json){WriteIndented=true}:Json);
-    public static T Read<T>(string text)=>JsonSerializer.Deserialize<T>(text,Json)??throw new LinkException("Empty JSON.");
+    public static string Encode<T>(T value, bool pretty = false) => JsonSerializer.Serialize(value, pretty ? new(Json) { WriteIndented = true } : Json);
+    public static T Read<T>(string text) => JsonSerializer.Deserialize<T>(text, Json) ?? throw new LinkException("Empty JSON.");
 }
-public sealed record Step(string Op,string? Target=null,string? Value=null,int[]? Points=null,
-    int Ms=0,string? When=null,int Retries=0,bool ContinueOnError=false) {
-    public static readonly string[] Operations=["open","close","inspect","screenshot","tap","swipe","text","back","assert","wait","diagnose"];
-    public static bool ValidSelector(string? s)=>s is {Length:>0 and <=240} &&
-        Regex.IsMatch(s,@"\A(id|label|text):[^\p{C}]+\z");
-    public static Element? Find(IEnumerable<Element> nodes,string selector) {
-        if(!ValidSelector(selector))throw new LinkException("Use id:, label: or text: followed by an exact value.");
-        var s=selector.Split(':',2);
-        var matches=nodes.Where(n=>(s[0]=="id"?n.Id:s[0]=="text"?n.Text:n.Label)==s[1]).Take(2).ToList();
-        return matches.Count>1?throw new LinkException("Ambiguous selector. Choose a unique label or ID."):matches.SingleOrDefault();
+public sealed record Step(string Op, string? Target = null, string? Value = null, int[]? Points = null,
+    int Ms = 0, string? When = null, int Retries = 0, bool ContinueOnError = false)
+{
+    public static readonly string[] Operations = ["open", "close", "inspect", "screenshot", "tap", "swipe", "text", "back", "assert", "wait", "diagnose"];
+    public static bool ValidSelector(string? s) => s is { Length: > 0 and <= 240 } &&
+        Regex.IsMatch(s, @"\A(id|label|text):[^\p{C}]+\z");
+    public static Element? Find(IEnumerable<Element> nodes, string selector)
+    {
+        if (!ValidSelector(selector))
+            throw new LinkException("Use id:, label: or text: followed by an exact value.");
+        var s = selector.Split(':', 2);
+        var matches = nodes.Where(n => (s[0] == "id" ? n.Id : s[0] == "text" ? n.Text : n.Label) == s[1]).Take(2).ToList();
+        return matches.Count > 1 ? throw new LinkException("Ambiguous selector. Choose a unique label or ID.") : matches.SingleOrDefault();
     }
-    public static string? Prefer(IEnumerable<Element> nodes,Element e) {
-        foreach(var s in new[]{"id:"+e.Id,"label:"+e.Label,"text:"+e.Text}) {
-            if(ValidSelector(s)&&nodes.Count(n=>s=="id:"+n.Id||s=="label:"+n.Label||s=="text:"+n.Text)==1)return s;
+    public static string? Prefer(IEnumerable<Element> nodes, Element e)
+    {
+        foreach (var s in new[] { "id:" + e.Id, "label:" + e.Label, "text:" + e.Text })
+        {
+            if (ValidSelector(s) && nodes.Count(n => s == "id:" + n.Id || s == "label:" + n.Label || s == "text:" + n.Text) == 1)
+                return s;
         }
         return null;
     }
-    public void Validate() {
-        bool valid=Operations.Contains(Op)&&Retries is >=0 and <=3 &&
-            (Retries==0||Op is "inspect" or "assert" or "screenshot" or "diagnose") &&
-            (When==null||ValidSelector(When))&&
-            (Value==null||Op=="text")&&(Target==null||ValidSelector(Target)&&Op is "assert" or "tap")&&
-            (Points==null||Points.All(p=>p is >=0 and <=16384)&&Op is "tap" or "swipe") &&
-            (Ms==0||Op is "wait" or "swipe") &&
-            Op switch {
-                "tap"=>Target!=null?Points==null:Points?.Length==2,
-                "swipe"=>Points?.Length==4&&Ms is >=50 and <=3000,
-                "text"=>Value!=null&&Regex.IsMatch(Value,@"\A[A-Za-z0-9 ._@+-]{1,120}\z"),
-                "assert"=>Target!=null,
-                "wait"=>Ms is >=1 and <=30000,
-                _=>true
+    public void Validate()
+    {
+        bool valid = Operations.Contains(Op) && Retries is >= 0 and <= 3 &&
+            (Retries == 0 || Op is "inspect" or "assert" or "screenshot" or "diagnose") &&
+            (When == null || ValidSelector(When)) &&
+            (Value == null || Op == "text") && (Target == null || ValidSelector(Target) && Op is "assert" or "tap") &&
+            (Points == null || Points.All(p => p is >= 0 and <= 16384) && Op is "tap" or "swipe") &&
+            (Ms == 0 || Op is "wait" or "swipe") &&
+            Op switch
+            {
+                "tap" => Target != null ? Points == null : Points?.Length == 2,
+                "swipe" => Points?.Length == 4 && Ms is >= 50 and <= 3000,
+                "text" => Value != null && Regex.IsMatch(Value, @"\A[A-Za-z0-9 ._@+-]{1,120}\z"),
+                "assert" => Target != null,
+                "wait" => Ms is >= 1 and <= 30000,
+                _ => true
             };
-        if(!valid)throw new LinkException("Invalid step. Check operation, selector, text, delay and retry limits.");
+        if (!valid)
+            throw new LinkException("Invalid step. Check operation, selector, text, delay and retry limits.");
     }
-    public string Summary()=>Op+" "+(Target??Value??(Points==null?"":string.Join(", ",Points)))+(Ms>0?$"  {Ms} ms":"");
-    public override string ToString()=>Summary()+(When!=null?"  if "+When:"")+(Retries>0?$"  ×{Retries+1}":"")+(ContinueOnError?"  →":"");
+    public string Summary() => Op + " " + (Target ?? Value ?? (Points == null ? "" : string.Join(", ", Points))) + (Ms > 0 ? $"  {Ms} ms" : "");
+    public override string ToString() => Summary() + (When != null ? "  if " + When : "") + (Retries > 0 ? $"  ×{Retries + 1}" : "") + (ContinueOnError ? "  →" : "");
 }
-public sealed record Flow(int Version,string Name,string App,List<Step> Steps) {
-    public Flow Validate() {
-        if(Version!=1||Name==null||!Regex.IsMatch(Name,@"\A[^\p{C}]{1,80}\z")||!Phone.ValidApp(App)||
-            Steps is not {Count:>0 and <=100}||Steps.Any(s=>s==null))
+public sealed record Flow(int Version, string Name, string App, List<Step> Steps)
+{
+    public Flow Validate()
+    {
+        if (Version != 1 || Name == null || !Regex.IsMatch(Name, @"\A[^\p{C}]{1,80}\z") || !Phone.ValidApp(App) ||
+            Steps is not { Count: > 0 and <= 100 } || Steps.Any(s => s == null))
             throw new LinkException("Invalid workflow version, name, package or size.");
-        foreach(var s in Steps)s.Validate();
-        if(Steps.Sum(x=>x.Ms)>180000)throw new LinkException("Combined delays exceed three minutes.");
+        foreach (var s in Steps)
+            s.Validate();
+        if (Steps.Sum(x => x.Ms) > 180000)
+            throw new LinkException("Combined delays exceed three minutes.");
         return this;
     }
-    public static Flow Load(string path) {
-        if(new FileInfo(path).Length>128*1024)throw new LinkException("Workflow exceeds 128 KiB.");
-        return Wire.Read<Flow>(File.ReadAllText(path,Encoding.UTF8)).Validate();
+    public static Flow Load(string path)
+    {
+        if (new FileInfo(path).Length > 128 * 1024)
+            throw new LinkException("Workflow exceeds 128 KiB.");
+        return Wire.Read<Flow>(File.ReadAllText(path, Encoding.UTF8)).Validate();
     }
-    public void Save(string path)=>File.WriteAllText(path,Wire.Encode(Validate(),true));
+    public void Save(string path) => File.WriteAllText(path, Wire.Encode(Validate(), true));
 }
-public sealed record Outcome(string Message,List<Element>? Nodes=null,byte[]? Image=null,string? Diagnostic=null,bool Skipped=false);
-public sealed record TestStep(int Number,string Op,string Status,int Attempts,long ElapsedMs,string Detail,string? Artifact);
-public sealed record TestReport(string Name,string App,DateTimeOffset Started,List<TestStep> Steps) {
-    public bool Passed=>Steps.Count>0&&Steps.All(x=>x.Status is "passed" or "skipped")&&Steps.Any(x=>x.Status=="passed");
+public sealed record Outcome(string Message, List<Element>? Nodes = null, byte[]? Image = null, string? Diagnostic = null, bool Skipped = false);
+public sealed record TestStep(int Number, string Op, string Status, int Attempts, long ElapsedMs, string Detail, string? Artifact);
+public sealed record TestReport(string Name, string App, DateTimeOffset Started, List<TestStep> Steps)
+{
+    public bool Passed => Steps.Count > 0 && Steps.All(x => x.Status is "passed" or "skipped") && Steps.Any(x => x.Status == "passed");
 }

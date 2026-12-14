@@ -34,6 +34,8 @@ For desktop UI checks build Debug, install the same demo and run the Debug deskt
 
 ```powershell
 ./scripts/package.ps1 -Wix $env:WIX_BIN
+./scripts/verify-release.ps1
+node scripts/stdio-check.mjs ./src/Cli/bin/Release/net10.0/droidlink.exe
 ```
 
 The script builds the Windows desktop and CLI, copies notices and community data, writes a stable-order ZIP, links a per-user MSI, copies both signed APKs and calculates SHA256SUMS.txt under artifacts/release. ICE91 reflects the intentional per-user installation. ICE61 can appear for same-version upgrades. Use fresh version numbers for releases. The icon is checked in and can be rebuilt with scripts/icon.ps1.

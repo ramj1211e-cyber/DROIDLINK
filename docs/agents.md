@@ -18,6 +18,10 @@ Try: “Use droidlink to list the granted device and app. Open the Lab, inspect 
 
 For APK tests, build locally in a separate trusted build workspace. Select the specific output in Developer. Enable install requests. The install tool accepts no path. Check the displayed hash and device each time. Re-select a rebuilt file if its hash changes. Use act with diagnose only after reviewing the data exposure. Fix your project and rerun its test. ADB is outside the agent's tool set. Keep general shell and filesystem access isolated.
 
+When a desktop-connected client requests a screenshot, UI tree or log, a second dialog previews the captured result before it leaves the desktop. Scroll through the preview and deny sharing if anything unexpected is visible. Set a tool timeout of at least 90 seconds in your client. The bridge itself limits a request to 90 seconds.
+
+![Desktop preview before sharing an Android screenshot](assets/privacy.png)
+
 ## Other clients
 
 [Claude Code](https://code.claude.com/docs/en/mcp), using the PowerShell variable above:

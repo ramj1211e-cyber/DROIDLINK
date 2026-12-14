@@ -25,6 +25,8 @@ Im Bereich **Agenten** den angezeigten Befehl kopieren, in PowerShell ausführen
 
 Optional die Mobile-APK installieren. Am PC Mobile-Freigabe anfordern, App und sechs Zeichen auf beiden Geräten vergleichen, zuerst am Gerät bestätigen und dann am PC. Die Begleit-App kann die Freigabe widerrufen. Auf dem PC beendet **Stopp** oder **Esc** im DROIDLINK-Fenster die Sitzung. Bereits ausgelöste Aktionen können ihre Wirkung behalten. Bei Verbindungsverlust, Wechsel oder Ablauf erneut auswählen. USB-Debugging nach Gebrauch deaktivieren und bei Bedarf Computerautorisierungen widerrufen.
 
+Bei Anfragen nach Bildschirmfoto, UI-Struktur oder Log zeigt die Desktop-App das Ergebnis vor der Weitergabe in einer zweiten Abfrage. Vollständig durchsehen und bei privaten Inhalten ablehnen.
+
 ## Grenzen und Hilfe
 
 - Kein Gerät sichtbar? Datenkabel, Hersteller-Treiber, Debugging-Dialog und ADB-Pfad prüfen. Bei „offline“ neu verbinden.

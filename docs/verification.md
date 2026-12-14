@@ -15,6 +15,8 @@ Tested on 14 December 2026. This is an early-access Windows build. The following
 | Distribution | Built per-user MSI, ZIP, signed test APKs and SHA-256 manifest. Compared 23 files between administrative extraction and ZIP, launched the extracted desktop, validated a workflow through the CLI and Node wrapper and converted a real JSON run to JUnit. |
 | Web | Opened local static site in Chromium at 1280 and 375 px. Checked width at 320 px. Tested gallery switching and FAQ expansion. |
 
+Additional checks included an actual per-user MSI installation, Start menu shortcut, desktop launch and clean uninstall. A second Android build with the same local test key produced identical SHA-256 values for both APKs. The Windows debug harness exercised the actual Stop button during a wait and denied a captured screenshot at the second prompt, verifying that no pixels were returned. A separate stdio process test covered malformed input, initialization order, command rejection and recovery.
+
 ## Limitations
 
 - No verified wireless pairing on a physical LAN, manufacturer-wide compatibility, full unattended installation experience on clean Windows, macOS or Linux distribution. Normal user workflows remain attended. Scheduled runs are single delayed starts with the app open.
