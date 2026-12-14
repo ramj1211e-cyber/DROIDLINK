@@ -1,3 +1,5 @@
+using System.Windows.Automation;
+
 namespace DroidLink.Desktop;
 
 public partial class MainWindow
@@ -107,35 +109,93 @@ public partial class MainWindow
     }
     UIElement Guide()
     {
+        TextBlock Section(string title)
+        {
+            var heading = H(title);
+            AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+            return heading;
+        }
+        Label Field(Control input, string id, string caption, string help)
+        {
+            var name = caption.Replace("_", "");
+            var mnemonic = new AccessText { Text = caption, TextWrapping = TextWrapping.Wrap };
+            var label = new Label
+            {
+                Content = mnemonic,
+                Target = input, Foreground = B("Ink"), Padding = new(0, 0, 0, 2)
+            };
+            AutomationProperties.SetName(label, name);
+            AutomationProperties.SetName(input, name);
+            AutomationProperties.SetLabeledBy(input, label);
+            AutomationProperties.SetAutomationId(input, id);
+            AutomationProperties.SetHelpText(input, help);
+            input.ToolTip = help;
+            input.BorderBrush = B("Muted");
+            input.IsKeyboardFocusWithinChanged += (_, _) => input.BorderBrush = B(input.IsKeyboardFocusWithin ? "Accent" : "Muted");
+            return label;
+        }
+
         var pair = Input();
-        var code = new PasswordBox { Padding = new(10), MaxLength = 6, Margin = new(0, 4, 0, 14) };
+        var code = new PasswordBox
+        {
+            Padding = new(10, 8, 10, 8), MaxLength = 6, Margin = new(0, 3, 0, 12),
+            Background = B("Paper"), Foreground = B("Ink"), CaretBrush = B("Accent")
+        };
         var endpoint = Input();
-        return Scroll(Split(Stack(
-            Card(Kicker("01   /   ANDROID"), H(L("Unlock developer options", "Entwickleroptionen aktivieren")),
+        var cable = Stack(
+            Card(Kicker("01   /   ANDROID"), Section(L("Unlock developer options", "Entwickleroptionen aktivieren")),
                 Note(L("Open Settings → About phone. Tap Build number seven times. On Samsung, open Software information first. Enter your screen lock on the phone if asked.",
                     "Einstellungen → Telefoninfo öffnen. Siebenmal auf Buildnummer tippen. Bei Samsung zuerst Softwareinformationen wählen. Gerätesperre nur auf dem Telefon eingeben."))),
-            Card(Kicker("02   /   USB"), H(L("Connect by cable", "Per Kabel verbinden")),
+            Card(Kicker("02   /   USB"), Section(L("Connect by cable", "Per Kabel verbinden")),
                 Note(L("Open Developer options and enable USB debugging. Connect a data cable. Check the computer fingerprint and tap Allow on Android. Reconnect if offline. On Windows, install the manufacturer's USB driver if needed.",
                     "USB-Debugging in den Entwickleroptionen einschalten. Datenkabel anschließen. Computer-Fingerabdruck prüfen und auf Android zulassen. Bei Offline erneut verbinden. Ggf. USB-Treiber des Herstellers installieren.")),
-                Row(Btn(L("Devices", "Geräte"), () => Navigate("devices"), true), Btn(L("ADB settings", "ADB-Einstellungen"), () => Navigate("settings"))))),
-            Card(Kicker("ANDROID 11+   /   WI-FI"), H(L("Pair wirelessly", "Über WLAN koppeln")),
-                Note(L("On the same private Wi-Fi, enable Wireless debugging. Tap Pair device with pairing code. Enter the pairing IP and port, then the code.",
-                    "Im selben privaten WLAN „Debugging über WLAN“ aktivieren. „Gerät mit Kopplungscode koppeln“ wählen. Kopplungsadresse mit Port und Code eingeben.")),
-                Txt("IP:Port   ·   192.168.1.20:37123"), pair, Txt(L("Pairing code", "Kopplungscode")), code,
-                Do(L("Pair", "Koppeln"), async () =>
-                {
-                    var pin = code.Password;
-                    code.Clear();
-                    await RequireAdb().Pair(pair.Text.Trim(), pin, actions.Token);
-                    Notify(L("Paired. Use the connection port next.", "Gekoppelt. Jetzt Verbindungsport verwenden."));
-                }, true),
-                Note(L("Return to Wireless debugging. Copy the IP with its different connection port.", "Zurück zu WLAN-Debugging. IP mit dem abweichenden Verbindungsport übernehmen.")),
-                Txt("IP:Port"), endpoint, Do(L("Connect", "Verbinden"), async () =>
-                {
-                    await RequireAdb().Connect(endpoint.Text.Trim(), actions.Token);
-                    Navigate("devices");
-                    await Refresh();
-                }, true)), 1.05));
+                Row(Btn(L("Devices", "Geräte"), () => Navigate("devices"), true), Btn(L("ADB settings", "ADB-Einstellungen"), () => Navigate("settings")))));
+        var wireless = Card(Kicker("ANDROID 11+   /   WI-FI"), Section(L("Pair wirelessly", "Über WLAN koppeln")),
+            Note(L("On the same private Wi-Fi, enable Wireless debugging. Tap Pair device with pairing code. Enter the pairing address (e.g. 192.168.1.20:37123), then the code.",
+                "Im selben privaten WLAN „Debugging über WLAN“ aktivieren. „Gerät mit Kopplungscode koppeln“ wählen. Kopplungsadresse mit Port (z. B. 192.168.1.20:37123) und dann den Code eingeben.")),
+            Field(pair, "Guide.PairAddress", L("Pairing _address (IP:port)", "Kopplungs_adresse (IP:Port)"),
+                L("Use the address shown with the pairing code, for example 192.168.1.20:37123.",
+                  "Die beim Kopplungscode angezeigte Adresse verwenden, z. B. 192.168.1.20:37123.")), pair,
+            Field(code, "Guide.PairCode", L("Pairing _code (6 digits)", "Kopplungs_code (6 Ziffern)"),
+                L("Enter the temporary code shown on Android, not your screen lock.",
+                  "Den temporären Code von Android eingeben, nicht die Gerätesperre.")), code,
+            Do(L("Pair", "Koppeln"), async () =>
+            {
+                var pin = code.Password;
+                code.Clear();
+                await RequireAdb().Pair(pair.Text.Trim(), pin, actions.Token);
+                Notify(L("Paired. Use the connection port next.", "Gekoppelt. Jetzt Verbindungsport verwenden."));
+            }, true),
+            Note(L("Return to Wireless debugging. Copy the IP with its different connection port.", "Zurück zu WLAN-Debugging. IP mit dem abweichenden Verbindungsport übernehmen.")),
+            Field(endpoint, "Guide.ConnectAddress", L("Co_nnection address (IP:port)", "Verbi_ndungsadresse (IP:Port)"),
+                L("Use the connection port on the Wireless debugging page, not the pairing port.",
+                  "Den Verbindungsport auf der Seite „Debugging über WLAN“ verwenden, nicht den Kopplungsport.")), endpoint,
+            Do(L("Connect", "Verbinden"), async () =>
+            {
+                await RequireAdb().Connect(endpoint.Text.Trim(), actions.Token);
+                Navigate("devices");
+                await Refresh();
+            }, true));
+
+        var title = L("Enlarge this guide (135%)", "Anleitung vergrößern (135 %)");
+        var zoom = Toggle(title, false);
+        AutomationProperties.SetName(zoom, title);
+        AutomationProperties.SetAutomationId(zoom, "Guide.Zoom");
+        var layout = Split(cable, wireless, 1.05);
+        layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        // Keep the live controls in place: reflow must not reset focus or a partially filled form.
+        layout.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < 720;
+            Grid.SetColumnSpan(cable, narrow ? 3 : 1);
+            Grid.SetColumn(wireless, narrow ? 0 : 2);
+            Grid.SetColumnSpan(wireless, narrow ? 3 : 1);
+            Grid.SetRow(wireless, narrow ? 1 : 0);
+        };
+        zoom.Checked += (_, _) => layout.LayoutTransform = new ScaleTransform(1.35, 1.35);
+        zoom.Unchecked += (_, _) => layout.LayoutTransform = Transform.Identity;
+        return Scroll(Stack(zoom, layout));
     }
     UIElement Locked() => Scroll(Stack(Card(H(L("No active session", "Keine aktive Sitzung")), Note(L("Choose a device and app first.", "Zuerst Gerät und App wählen.")),
         Btn(L("Choose device", "Gerät auswählen"), () => Navigate("devices"), true))));
