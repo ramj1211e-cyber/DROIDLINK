@@ -25,8 +25,10 @@ public partial class MainWindow
         img.Freeze();
         return img;
     }
-    async Task Manual(Step step)
+    async Task Manual(Step step, Session? expected = null)
     {
+        if (expected != null && (session != expected || !expected.Active))
+            return;
         var s = Current;
         var result = await s.Execute(step, Origin.Manual);
         if (s != session)
@@ -97,16 +99,20 @@ public partial class MainWindow
         }
         if (recording)
         {
-            var tree = (await Current.Execute(new("inspect"), Origin.Manual)).Nodes!;
-            var hit = tree.Where(n => n.Clickable && n.Left <= to.X && to.X < n.Right && n.Top <= to.Y && to.Y < n.Bottom)
-                .OrderBy(n => (long)(n.Right - n.Left) * (n.Bottom - n.Top)).FirstOrDefault();
-            if (hit != null && Step.Prefer(tree, hit) is { } target)
+            var original = Current;
+            var tree = (await original.Execute(new("inspect"), Origin.Manual)).Nodes!;
+            if (original != session || !original.Active || !recording)
+                return;
+            if (Step.PreferTap(tree, to.X, to.Y) is { } target)
             {
-                await Manual(new("tap", target));
+                await Manual(new("tap", target), original);
                 return;
             }
-            if (!await Ask(L("Record a coordinate?", "Koordinate aufnehmen?"), L("No unique selector. Check the same screen is still visible.", "Kein eindeutiger Selektor. Prüfen, ob die Ansicht unverändert ist."), Current.Token))
+            if (!await Ask(L("Record a coordinate?", "Koordinate aufnehmen?"), L("No unique selector. Check the same screen is still visible.", "Kein eindeutiger Selektor. Prüfen, ob die Ansicht unverändert ist."), original.Token))
                 return;
+            if (recording)
+                await Manual(new("tap", Points: [(int)to.X, (int)to.Y]), original);
+            return;
         }
         await Manual(new("tap", Points: [(int)to.X, (int)to.Y]));
     }

@@ -29,7 +29,7 @@ UTF-8 JSON. Use the [schema](../schemas/workflow-v1.schema.json) for editor assi
 | screenshot | none | Save a full display PNG with local approval |
 | diagnose | none | Write app diagnostics, including available crash logs |
 
-Targets are exact case-sensitive strings with id:, label: (content description) or text:. Example: `id:org.example:id/continue`. Never insert shell commands. Coordinates range from 0 to 16384, origin top left. Prefer an ID or unique label to text and pixels. Ambiguous selectors fail. Text and accessibility trees are app-dependent.
+Targets are exact case-sensitive strings with id:, label: (content description) or text:. Example: `id:org.example:id/continue`. Never insert shell commands. Coordinates range from 0 to 16384, origin top left. Prefer an ID or unique label to text and pixels. Ambiguous selectors fail. When recording a tap, DROIDLINK uses the innermost clickable element only if its bounds and selector identify it unambiguously. For overlapping targets or duplicate selectors, it asks before recording a coordinate instead of guessing. If the device session changes during review, the tap is discarded. Text and accessibility trees are app-dependent.
 
 Optional when is another selector. No match skips the step. Optional retries (0–3) applies only to inspect, assert, screenshot and diagnose. Attempts are separated by 350 ms. Side effects never auto-retry. Set continueOnError to true to proceed after a failure. The overall run still fails. A skipped step is not proof of success. Put an unconditional final assertion in every regression test.
 
