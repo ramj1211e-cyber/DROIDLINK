@@ -17,6 +17,7 @@ try
         pair IPv4:PORT    (code via stdin) | connect IPv4:PORT
         install SERIAL APK SHA256
         validate FLOW | run SERIAL FLOW OUTPUT [--lab SHA256]
+        compare BASELINE.json CANDIDATE.json    (offline; no ADB)
         mcp | mcp --lab EMULATOR_SERIAL SHA256
         mcp --autonomy EMULATOR_SERIAL DEMO_SHA256 MAX_ACTIONS MINUTES
         Ctrl+C stops a run. Keep inputs local and review all workflows.
@@ -27,6 +28,24 @@ try
     {
         Print(Flow.Load(json));
         return 0;
+    }
+    if (args is ["compare", ..])
+    {
+        if (args.Length != 3)
+            throw new LinkException("Usage: compare BASELINE.json CANDIDATE.json");
+        static TestReport ReadReport(string path, string role)
+        {
+            try { return TestReport.Load(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+                or NotSupportedException or JsonException or LinkException or System.Security.SecurityException)
+            {
+                // Do not echo paths, field names or report data to CI logs.
+                throw new LinkException($"Cannot read {role} report. Choose a valid report.json (up to 512 KiB).");
+            }
+        }
+        var comparison = ReportComparison.Between(ReadReport(args[1], "baseline"), ReadReport(args[2], "candidate"));
+        Print(comparison);
+        return comparison.Accepted ? 0 : 1;
     }
     if (args is ["mcp", ..])
         return await Mcp.Serve(args, ct);

@@ -18,6 +18,12 @@ Selecting an APK computes SHA-256. Installation requires a separate confirmation
 
 Collect reads CPU and memory when available, recent exits on supported releases and a bounded subset of logcat filtered by process and UID. Export writes the contents of the displayed report as a ZIP. Logs can contain personal data. Review locally. Test runs opens the workflow report directory. Compare two images expects equal PNG dimensions. Pink pixels changed, dark pixels matched. Status bar times, animations and anti-aliasing can cause differences.
 
+## Compare saved runs
+
+Open **Reports** after at least two local runs. Select the reference run, click **Use as baseline**, then select another run of the same reviewed workflow. The comparison lists status changes from the baseline to the selected run. A newly skipped or unreached check needs review even when the selected run says **Passed**. The baseline stays selected while you check other entries; **Clear baseline**, refreshing or leaving Reports clears it. Comparing does not start a run, access devices, open attachments or change the ZIP export.
+
+Use the [offline CLI](cli.md#compare-two-runs-offline) for files outside the recent list or to get per-step time differences. Verify workflow versions yourself: the reports record the app, workflow name and operations, not the exact selectors, expectations or device identity.
+
 ## Mobile
 
 The optional Android companion adds a second interlock on an **already authorized** ADB connection. It cannot grant Android debugging. Install the Mobile APK manually. In Agents select Require Mobile approval. Confirm that the target and six displayed characters match on both devices. Allow first in Mobile, then on Windows. The ten-minute grant lives in Android process memory. Return to the target app before observing it. Reopen Mobile from Recents and tap Stop session to revoke. Desktop checks the challenge periodically and around operations. Process death or disconnect can end the session. Do not rely on instant delivery when the device is busy. The companion shows its own approval period, not proof the PC is connected. Stop it explicitly when done.

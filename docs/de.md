@@ -19,6 +19,10 @@ Für eigene Abläufe auf **Schritte aufnehmen** klicken. In der aktiven Vorschau
 
 **Entwicklung** zeigt die installierte Version, SHA-256, verfügbare CPU- und RAM-Daten sowie gefilterte Protokolle. Nur anonymisierte Berichte teilen. Zwei gleich große PNGs lassen sich vergleichen. Für flüssiges Spiegeln und MKV-Aufnahme optional [scrcpy](https://github.com/Genymobile/scrcpy) separat installieren. Das Fenster erlaubt manuelle Kontrolle des ganzen Geräts. Benachrichtigungen vorher ausblenden.
 
+## Testläufe vergleichen
+
+Unter **Berichte** einen abgeschlossenen Lauf auswählen und **Als Referenz festlegen** anklicken. Die Funktion erscheint ab zwei gespeicherten Läufen. Einen zweiten Lauf derselben App und Ablaufversion auswählen. Der Vergleich zeigt neue Fehler, behobene Fehler und nicht mehr ausgeführte Schritte an. Auch ein bestandener Lauf kann Schritte übersprungen haben. **Referenz entfernen** beendet den Vergleich. Die Berichte bleiben unverändert, ein Gerät ist nicht nötig. Für externe Dateien gibt es den [Offline-Vergleich per CLI](cli.md#compare-two-runs-offline).
+
 ## Codex und Freigaben
 
 Im Bereich **Agenten** den angezeigten Befehl kopieren, in PowerShell ausführen und Codex neu starten. Jede gewünschte Berechtigung einzeln auswählen. Alle lokalen MCP-Clients teilen diese Berechtigungen. Beispielauftrag „Öffne die freigegebene DROIDLINK-Demo. Prüfe das Formular zunächst ohne Namen, gib dann Nova42 ein und verifiziere die Erfolgsmeldung.“ Aktionen am Gerät prüfen und am PC bestätigen. Mit `codex mcp remove droidlink` die Integration wieder entfernen.
