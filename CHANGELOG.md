@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Prefer an unambiguous nested control when recording a tap; ask before using coordinates when controls overlap or share selectors. Discard a tap if its device session changes during review.
+- Prefer an unambiguous nested control when recording a tap; ask before using coordinates when controls overlap or share selectors. Reject obstructed selector centers during recording and replay. Recheck the UI before recording a reviewed coordinate and discard pending taps when the recording or session ends.
 
 ## 0.1.1 — 2026-12-14 · Test a form with Codex
 

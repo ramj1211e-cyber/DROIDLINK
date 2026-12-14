@@ -2,6 +2,7 @@ using DroidLink;
 using System.Text.Json;
 
 if (WirelessChecks.Respond(args)) return;
+if (SelectorChecks.Respond(args)) return;
 
 int count = 0;
 void Check(bool ok, string label)
@@ -56,6 +57,7 @@ Check(Step.PreferTap([button, button with { Id = "other" }], 6, 8) == null
     && Step.PreferTap([button, button], 6, 8) == null, "never guess between equal tap targets");
 Check(Step.PreferTap([button, button with { Left = 18, Right = 20 }], 6, 8) == null, "never record a selector duplicated outside the tap region");
 Check(Step.PreferTap([button], button.Right, button.Bottom) == null, "exclude right and bottom edges from the tap region");
+await SelectorChecks.Run(Check, Reject);
 Reject(() => Phone.ParseUi(xml.Replace("<hierarchy>", "<!DOCTYPE test><hierarchy>"), Phone.Demo), "prohibit DTD");
 foreach (var s in new Step[]{new("shell"),new("tap"),new("tap",Points:[-1,2]),new("tap","id:x",Points:[0,1]),
     new("text",Value:"hello;ls"),new("text",Value:"%s"),new("tap","label:x",Retries:1),new("wait",Ms:30001),new("inspect",When:"x")})

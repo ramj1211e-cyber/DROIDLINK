@@ -193,9 +193,7 @@ public sealed partial class Session : IDisposable
             case "tap":
                 if (s.Target != null)
                 {
-                    var el = Step.Find(await Phone.Inspect(App, ct), s.Target) ?? throw new LinkException("Target absent.");
-                    if (!el.Clickable)
-                        throw new LinkException("Element is not clickable.");
+                    var el = Step.FindTap(await Phone.Inspect(App, ct), s.Target);
                     command = ["tap", el.X.ToString(), el.Y.ToString()];
                 }
                 else

@@ -24,37 +24,59 @@ public sealed record Step(string Op, string? Target = null, string? Value = null
     public static readonly string[] Operations = ["open", "close", "inspect", "screenshot", "tap", "swipe", "text", "back", "assert", "wait", "diagnose"];
     public static bool ValidSelector(string? s) => s is { Length: > 0 and <= 240 } &&
         Regex.IsMatch(s, @"\A(id|label|text):[^\p{C}]+\z");
+    static Element[] Candidates(IEnumerable<Element> nodes, string selector)
+    {
+        var s = selector.Split(':', 2);
+        return nodes.Where(n => (s[0] == "id" ? n.Id : s[0] == "text" ? n.Text : n.Label) == s[1]).Take(2).ToArray();
+    }
     public static Element? Find(IEnumerable<Element> nodes, string selector)
     {
         if (!ValidSelector(selector))
             throw new LinkException("Use id:, label: or text: followed by an exact value.");
-        var s = selector.Split(':', 2);
-        var matches = nodes.Where(n => (s[0] == "id" ? n.Id : s[0] == "text" ? n.Text : n.Label) == s[1]).Take(2).ToList();
-        return matches.Count > 1 ? throw new LinkException("Ambiguous selector. Choose a unique label or ID.") : matches.SingleOrDefault();
+        var matches = Candidates(nodes, selector);
+        return matches.Length > 1 ? throw new LinkException("Ambiguous selector. Choose a unique label or ID.") : matches.SingleOrDefault();
     }
     public static string? Prefer(IEnumerable<Element> nodes, Element e)
     {
         foreach (var s in new[] { "id:" + e.Id, "label:" + e.Label, "text:" + e.Text })
         {
-            if (ValidSelector(s) && nodes.Count(n => s == "id:" + n.Id || s == "label:" + n.Label || s == "text:" + n.Text) == 1)
+            if (ValidSelector(s) && !s.AsSpan(s.IndexOf(':') + 1).IsWhiteSpace()
+                && Candidates(nodes, s) is [var match] && match == e)
                 return s;
         }
         return null;
     }
-    // Only the innermost unambiguous clickable rectangle represents the recorded tap.
-    // Equal or partially overlapping targets must not be resolved by UI traversal order.
-    public static string? PreferTap(IReadOnlyList<Element> nodes, double x, double y)
+    // Require one strict chain of clickable rectangles, from outermost to innermost.
+    // UI traversal order does not tell us which of two overlapping siblings is in front.
+    static Element? Innermost(IReadOnlyList<Element> nodes, double x, double y)
     {
-        var hits = nodes.Where(n => n.Clickable && n.Left <= x && x < n.Right && n.Top <= y && y < n.Bottom).ToArray();
-        if (hits.Length == 0)
-            return null;
-        static long Area(Element n) => ((long)n.Right - n.Left) * ((long)n.Bottom - n.Top);
-        var hit = hits.MinBy(Area)!;
-        if (hits.Any(n => !ReferenceEquals(n, hit) &&
-            (Area(n) <= Area(hit) || n.Left > hit.Left || n.Top > hit.Top || n.Right < hit.Right || n.Bottom < hit.Bottom)) ||
-            hits.Count(n => ReferenceEquals(n, hit)) != 1)
-            return null;
-        return Prefer(nodes, hit);
+        var hits = nodes.Where(n => n.Clickable && n.Left <= x && x < n.Right && n.Top <= y && y < n.Bottom)
+            .OrderBy(n => n.Left).ThenBy(n => n.Top).ThenByDescending(n => n.Right).ThenByDescending(n => n.Bottom);
+        Element? outer = null;
+        foreach (var n in hits)
+        {
+            if (outer != null && (n.Top < outer.Top || n.Right > outer.Right || n.Bottom > outer.Bottom ||
+                (n.Left, n.Top, n.Right, n.Bottom) == (outer.Left, outer.Top, outer.Right, outer.Bottom)))
+                return null;
+            outer = n;
+        }
+        return outer;
+    }
+    // A selector dispatches the element's center, which need not be the point the user touched.
+    static bool ClearCenter(IReadOnlyList<Element> nodes, Element e) =>
+        e.Clickable && Innermost(nodes, e.X, e.Y) == e;
+    public static string? PreferTap(IReadOnlyList<Element> nodes, Element e) =>
+        ClearCenter(nodes, e) ? Prefer(nodes, e) : null;
+    public static string? PreferTap(IReadOnlyList<Element> nodes, double x, double y) =>
+        Innermost(nodes, x, y) is { } hit ? PreferTap(nodes, hit) : null;
+    public static Element FindTap(IReadOnlyList<Element> nodes, string selector)
+    {
+        var e = Find(nodes, selector) ?? throw new LinkException("Target absent.");
+        if (!e.Clickable)
+            throw new LinkException("Element is not clickable.");
+        if (!ClearCenter(nodes, e))
+            throw new LinkException("Tap center is ambiguous. Inspect the screen again.");
+        return e;
     }
     public void Validate()
     {
