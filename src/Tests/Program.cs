@@ -99,6 +99,7 @@ Reject(() => mission.Review([form[0] with { Text = "Unknown" }, .. form[1..]]), 
 Reject(() => mission.Review([.. form[..3], form[3] with { Text = "Unknown" }]), "unexpected app state");
 foreach (var schedule in new RunSchedule[] { new(-1), new(15), new(1, 0), new(0, 11, 3), new(0, 2, 0), new(1, 2, 301), new(0, 1, 9) })
     Reject(() => schedule.MinimumDuration(), "invalid schedule " + schedule);
+await ScheduleChecks.Run(Check, Reject);
 var sample = new TestReport("Sample", Phone.Demo, DateTimeOffset.UtcNow, [new(1, "assert", "passed", 1, 80, "Found", null)]);
 var temporary = Path.GetTempFileName();
 try

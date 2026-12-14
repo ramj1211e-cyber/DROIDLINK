@@ -32,6 +32,8 @@ For desktop UI checks build Debug, install the same demo and run the Debug deskt
 
 ## Package
 
+For MSI toolchain migration, add `-CheckInstaller` to `./scripts/verify-release.ps1`. See the [Windows installer contract and optional signing gate](windows-packaging.md).
+
 Build official releases from a clean Git checkout with the public GitHub origin. The script verifies embedded assembly versions and Source Link against HEAD. It rejects uncommitted files and unmapped source paths. For ZIP reproduction use the same release commit, repository origin, SDK, platform and PowerShell version. A source ZIP without Git metadata cannot reproduce the Git revision in the assemblies. The 0.1.1 bundle reuses the unchanged 0.1.0 Android test fixtures.
 
 ```powershell

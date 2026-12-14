@@ -1,6 +1,10 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([string]$Release="artifacts/release")
+param(
+    [string]$Release="artifacts/release",
+    [switch]$CheckInstaller,
+    [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$RequireSignerSha256
+)
 # Administrative extraction only. No installation, registry changes or elevated shell.
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
@@ -16,6 +20,13 @@ foreach($line in $checks){
 }
 $work=Join-Path $root "artifacts\verify-$([Guid]::NewGuid().ToString('N'))"
 $msi=Join-Path $dir 'DROIDLINK-0.1.1-win-x64.msi'
+$policy = @{}
+if ($RequireSignerSha256) {
+    . "$PSScriptRoot/windows-package-contract.ps1"
+    # Fail before administrative extraction if the installer does not meet the signing policy.
+    Assert-PackageSignature (Get-AuthenticodeSignature -LiteralPath $msi) $RequireSignerSha256
+    $policy.RequireSignerSha256 = $RequireSignerSha256
+}
 New-Item $work -ItemType Directory | Out-Null
 $extract=Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$work\msi`" /l*v `"$work\extract.log`"" -WindowStyle Hidden -PassThru -Wait
 if($extract.ExitCode){throw "See $work\extract.log"}
@@ -29,6 +40,9 @@ if($files.Count -ne (Get-ChildItem $base -File -Recurse).Count){throw "Payload c
 foreach($file in $files){
     $path=[IO.Path]::GetRelativePath("$work\zip",$file.FullName)
     if((Get-FileHash (Join-Path $base $path)).Hash -ne (Get-FileHash $file.FullName).Hash){throw "Mismatch: $path"}
+}
+if ($CheckInstaller -or $RequireSignerSha256) {
+    & "$PSScriptRoot/test-windows-package.ps1" -Msi $msi -Payload $base @policy
 }
 & $executable validate "$base\community\registration.json" | Out-Null
 if($LASTEXITCODE){throw "Packaged CLI failed"}
