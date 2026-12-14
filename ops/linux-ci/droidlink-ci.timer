@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the latest public DROIDLINK commit every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00,15,30,45:00
+AccuracySec=15s
+Persistent=true
+Unit=droidlink-ci.service
+
+[Install]
+WantedBy=timers.target

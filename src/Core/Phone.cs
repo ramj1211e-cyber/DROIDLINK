@@ -37,9 +37,19 @@ public sealed partial class Phone
     public static bool ValidApp(string? p) => p is { Length: <= 180 } &&
         Regex.IsMatch(p, @"\A[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+\z") &&
         !Regex.IsMatch(p, @"^(android\.|com\.android\.|com\.google\.android\.(permissioncontroller|packageinstaller|gms|settings|inputmethod)|org\.droidlink\.mobile$)");
-    public async Task<string[]> Apps(CancellationToken ct = default) =>
-        (await Shell(ct, "pm", "list", "packages", "-3", "--user", "current")).Split('\n', StringSplitOptions.TrimEntries)
+    public async Task<string[]> Apps(CancellationToken ct = default)
+    {
+        await VerifyTransport(ct);
+        return (await Shell(ct, "pm", "list", "packages", "-3", "--user", "current")).Split('\n', StringSplitOptions.TrimEntries)
         .Where(x => x.StartsWith("package:")).Select(x => x[8..]).Where(ValidApp).Order().ToArray();
+    }
+    internal async Task VerifyUserApp(string app, CancellationToken ct)
+    {
+        await VerifyTransport(ct);
+        if (!ValidApp(app) || !(await Shell(ct, "pm", "list", "packages", "-3", "--user", "current", app))
+            .Split('\n', StringSplitOptions.TrimEntries).Contains("package:" + app))
+            throw new DeniedException("Select an installed user application.");
+    }
     public async Task<Info> Details(CancellationToken ct = default) => new(Device.Model,
         await Shell(ct, "getprop", "ro.build.version.release"), await Shell(ct, "getprop", "ro.build.version.sdk"),
         await Shell(ct, "wm", "size"), Regex.Match(await Shell(ct, "dumpsys", "battery"), @"level:\s*(\d+)").Groups[1].Value + "%");
@@ -56,13 +66,19 @@ public sealed partial class Phone
     {
         await VerifyTransport(ct);
         if (!ValidApp(app) || Focus(await Shell(ct, "dumpsys", "window")) != app)
-            throw new LinkException("Unlocked foreground does not match approved app.");
+            throw new DeniedException("Unlocked foreground does not match approved app.");
     }
     public async Task<BuildInfo> Version(string app, CancellationToken ct = default)
+        => await ReadVersion(app, false, ct);
+    internal async Task<BuildInfo> ReadVersion(string app, bool singleApk, CancellationToken ct)
     {
         if (!ValidApp(app))
             throw new LinkException("Invalid package.");
-        var path = (await Shell(ct, "pm", "path", "--user", "current", app)).Split('\n')[0].Trim();
+        await VerifyTransport(ct);
+        var installed = (await Shell(ct, "pm", "path", "--user", "current", app)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (singleApk && installed.Length != 1)
+            throw new DeniedException("Lab automation requires exactly one APK.");
+        var path = installed.FirstOrDefault() ?? "";
         if (!Regex.IsMatch(path, @"\Apackage:/data/app/[A-Za-z0-9./_~+=-]+/base\.apk\z"))
             throw new LinkException("Expected a user-installed APK.");
         var dump = await Shell(ct, "dumpsys", "package", app);
@@ -73,8 +89,7 @@ public sealed partial class Phone
     }
     internal async Task Open(string app, CancellationToken ct)
     {
-        if (!ValidApp(app) || !(await Apps(ct)).Contains(app))
-            throw new LinkException("Select an installed user application.");
+        await VerifyUserApp(app, ct);
         var target = (await Shell(ct, "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", app)).Split('\n').Last().Trim();
         if (!Regex.IsMatch(target, @"\A" + Regex.Escape(app) + @"/[a-zA-Z0-9._]+\z"))
             throw new LinkException("No unique launcher activity.");
@@ -83,7 +98,7 @@ public sealed partial class Phone
             throw new LinkException("No launchable activity.");
         await Check(app, ct);
     }
-    public static List<Element> ParseUi(string xml, string app)
+    public static List<Element> ParseUi(string xml, string app, bool restricted = false)
     {
         if (xml.Length > 4_000_000)
             throw new LinkException("UI tree too large.");
@@ -102,6 +117,8 @@ public sealed partial class Phone
             if (reader.NodeType != XmlNodeType.Element || reader.Name != "node")
                 continue;
             string A(string k) => reader.GetAttribute(k) ?? "";
+            if (restricted && (A("package") != app || A("password") != "false"))
+                throw new DeniedException("Unexpected window or protected input in test view.");
             if (A("package") != app || A("password") == "true" || A("visible-to-user") == "false" || A("enabled") == "false")
                 continue;
             var b = Regex.Match(A("bounds"), @"^\[(\d{1,5}),(\d{1,5})\]\[(\d{1,5}),(\d{1,5})\]$");
@@ -117,12 +134,22 @@ public sealed partial class Phone
         }
         return list;
     }
-    internal async Task<List<Element>> Inspect(string app, CancellationToken ct)
+    internal async Task<List<Element>> Inspect(string app, CancellationToken ct, bool restricted = false)
     {
         await Check(app, ct);
         var xml = await Cmd(ct, "exec-out", "uiautomator", "dump", "/dev/tty");
         await Check(app, ct);
-        return ParseUi(xml, app);
+        return ParseUi(xml, app, restricted);
+    }
+    internal async Task<bool> IsLauncherOrTarget(string app, CancellationToken ct)
+    {
+        await VerifyTransport(ct);
+        var foreground = Focus(await Shell(ct, "dumpsys", "window"));
+        if (foreground == app) return true;
+        if (foreground == "") return false;
+        var home = (await Shell(ct, "cmd", "package", "resolve-activity", "--brief", "-a",
+            "android.intent.action.MAIN", "-c", "android.intent.category.HOME")).Split('\n').Last().Trim();
+        return home.StartsWith(foreground + "/", StringComparison.Ordinal);
     }
     public async Task<byte[]> Screen(string app, CancellationToken ct)
     {

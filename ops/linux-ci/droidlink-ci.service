@@ -1,0 +1,34 @@
+[Unit]
+Description=Build and test the public DROIDLINK main branch in a disposable container
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=/run/docker.sock
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/droidlink-ci/check.sh
+StateDirectory=droidlink-ci
+StateDirectoryMode=0700
+RuntimeDirectory=droidlink-ci
+RuntimeDirectoryMode=0700
+WorkingDirectory=/opt/droidlink-ci
+UMask=0077
+TimeoutStartSec=9min
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+MemoryMax=256M
+TasksMax=48

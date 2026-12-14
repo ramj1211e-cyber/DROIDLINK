@@ -46,7 +46,7 @@ public sealed record Step(string Op, string? Target = null, string? Value = null
         bool valid = Operations.Contains(Op) && Retries is >= 0 and <= 3 &&
             (Retries == 0 || Op is "inspect" or "assert" or "screenshot" or "diagnose") &&
             (When == null || ValidSelector(When)) &&
-            (Value == null || Op == "text") && (Target == null || ValidSelector(Target) && Op is "assert" or "tap") &&
+            (Value == null || Op is "text" or "assert") && (Target == null || ValidSelector(Target) && Op is "assert" or "tap" or "text") &&
             (Points == null || Points.All(p => p is >= 0 and <= 16384) && Op is "tap" or "swipe") &&
             (Ms == 0 || Op is "wait" or "swipe") &&
             Op switch
@@ -54,14 +54,17 @@ public sealed record Step(string Op, string? Target = null, string? Value = null
                 "tap" => Target != null ? Points == null : Points?.Length == 2,
                 "swipe" => Points?.Length == 4 && Ms is >= 50 and <= 3000,
                 "text" => Value != null && Regex.IsMatch(Value, @"\A[A-Za-z0-9 ._@+-]{1,120}\z"),
-                "assert" => Target != null,
+                "assert" => Target != null && (Value == null || Value.Length <= 240 && Regex.IsMatch(Value, @"\A[^\p{C}]+\z")),
                 "wait" => Ms is >= 1 and <= 30000,
                 _ => true
             };
         if (!valid)
             throw new LinkException("Invalid step. Check operation, selector, text, delay and retry limits.");
     }
-    public string Summary() => Op + " " + (Target ?? Value ?? (Points == null ? "" : string.Join(", ", Points))) + (Ms > 0 ? $"  {Ms} ms" : "");
+    public bool Matches(IEnumerable<Element> nodes) =>
+        Op == "assert" && Find(nodes, Target!) is { } el && (Value == null || Value == el.Text);
+    public string Summary() => Op + " " + (Target ?? Value ?? (Points == null ? "" : string.Join(", ", Points)))
+        + (Target != null && Value != null ? " = " + Value : "") + (Ms > 0 ? $"  {Ms} ms" : "");
     public override string ToString() => Summary() + (When != null ? "  if " + When : "") + (Retries > 0 ? $"  ×{Retries + 1}" : "") + (ContinueOnError ? "  →" : "");
 }
 public sealed record Flow(int Version, string Name, string App, List<Step> Steps)
@@ -90,4 +93,25 @@ public sealed record TestStep(int Number, string Op, string Status, int Attempts
 public sealed record TestReport(string Name, string App, DateTimeOffset Started, List<TestStep> Steps)
 {
     public bool Passed => Steps.Count > 0 && Steps.All(x => x.Status is "passed" or "skipped") && Steps.Any(x => x.Status == "passed");
+
+    public static TestReport Load(string path)
+    {
+        if (new FileInfo(path).Length > 512 * 1024)
+            throw new LinkException("Report exceeds 512 KiB.");
+        var report = Wire.Read<TestReport>(File.ReadAllText(path, Encoding.UTF8));
+        if (report.Name is not { Length: > 0 and <= 80 } || !Phone.ValidApp(report.App) ||
+            report.Started == default || report.Steps is not { Count: > 0 and <= 100 })
+            throw new LinkException("Invalid report header.");
+        int next = 1;
+        foreach (var step in report.Steps)
+        {
+            if (step == null || step.Number != next++ || !Step.Operations.Contains(step.Op)
+                || step.Status is not ("passed" or "failed" or "stopped" or "skipped")
+                || step.Attempts is < 1 or > 4 || step.ElapsedMs < 0 || step.Detail is not { Length: <= 4096 }
+                || (step.Artifact != null && step.Artifact != $"step-{step.Number:00}.png"
+                    && step.Artifact != $"step-{step.Number:00}.txt"))
+                throw new LinkException("Invalid step in report.");
+        }
+        return report;
+    }
 }

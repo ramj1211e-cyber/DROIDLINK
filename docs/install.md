@@ -1,12 +1,14 @@
 # Install on Windows x64
 
-DROIDLINK 0.1.1 uses the Windows Desktop Runtime. Both Windows packages use the same executable files.
+DROIDLINK 0.1.1 includes the .NET 10 Desktop Runtime in the MSI and portable Windows ZIP. The smaller managed CLI ZIP needs a separate runtime. [CLI setup](cli.md).
 
-1. Install the latest serviced **.NET 10 Desktop Runtime x64** from [Microsoft](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The console-only runtime is insufficient for WPF. Check for Microsoft.WindowsDesktop.App 10 in `dotnet --list-runtimes`.
-2. Download [Platform Tools](https://developer.android.com/tools/releases/platform-tools) for Windows. Extract all files to a trusted local folder. If Android Studio manages them, find the SDK directory in its SDK Manager.
+1. Use a Windows x64 computer and a dedicated Android test device or emulator.
+2. If you have no Android SDK, download [Platform Tools](https://developer.android.com/tools/releases/platform-tools) for Windows from Google. Keep the ZIP for the import step.
 3. Download the MSI or ZIP, SHA256SUMS.txt and optional APKs from [Releases](https://github.com/ramj1211e-cyber/DROIDLINK/releases). In PowerShell, compare the complete output of `Get-FileHash .\DROIDLINK-0.1.1-win-x64.msi` with the matching line in SHA256SUMS.txt. Repeat for other files. A checksum detects corruption, not a compromised publisher. The Windows builds are unsigned. Respect any local policy preventing installation.
 4. Run the per-user MSI. Start DROIDLINK from Start. Alternatively extract the full ZIP and launch DroidLink.Desktop.exe. The MSI installs to `%LOCALAPPDATA%\Programs\DROIDLINK`. Neither package edits PATH.
-5. Under Settings, select the trusted adb.exe. The CLI discovers platform-tools via ANDROID_HOME, ANDROID_SDK_ROOT, the default local SDK, or PATH. The CLI does not use desktop settings.
+5. In Devices, click **Choose ZIP**. The app verifies the exact Google Windows 37.0.3 archive before extracting to your local profile. For a newer release, verify and extract the complete archive yourself and choose the trusted adb.exe in Settings. The CLI discovers platform-tools via ANDROID_HOME, ANDROID_SDK_ROOT, the default local SDK, or PATH. The CLI does not use desktop settings.
+
+To update, quit DROIDLINK and run the new MSI. For portable use a new directory and update any client paths. Install new releases to receive bundled runtime updates.
 
 ## USB or emulator
 

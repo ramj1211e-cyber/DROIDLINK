@@ -8,6 +8,10 @@ Use [private vulnerability reporting](https://github.com/ramj1211e-cyber/DROIDLI
 
 ## Trust boundaries
 
+Normal desktop access requires confirmation of each agent action. The optional [Autonomy](docs/agents.md#authorize-a-bounded-test) grant replaces those prompts for one bounded task. Use it only on an isolated test device with a trusted host and a single client. The grant checks the user, transport and APK hash, enforces an action budget and limits unattended input to the pinned offline demo. Other approved single-APK apps may disclose only the presence of selected test markers. A marker can itself reveal state. Do not include private data in marker names. The isolated CLI profile has a separate stop control and lifetime.
+
+Install new Windows releases for bundled runtime fixes. Platform Tools are installed separately. A verified ZIP import accepts the reviewed Windows 37.0.3 archive only. Do not substitute unknown executables.
+
 - ADB authorization trusts the host account broadly. A model or tool with independent terminal, desktop automation or filesystem access can bypass application controls. Run clients in a sandbox without those capabilities. DROIDLINK is not an OS security boundary.
 - MCP exposes four tools and no arbitrary shell, path, command, port forwarding or file browser. A same-user pipe serves all local clients under one shared desktop grant. The desktop checks scope and asks for action approval. All prompts default to denial after a timeout. Verify the actual screen, device, destination, input and effect. Deny payments, destructive changes, message sending, credentials and security changes. Do not enable competing agents.
 - Only eligible user packages can be selected. Android package identity and unlocked foreground are checked around UI operations. Android has no atomic check-and-tap here. Overlays, race conditions, OEM changes and keyboards can affect results. A screenshot is the entire display. ADB input is display-wide. A fixed coordinate can hit the wrong control. Prefer unique selectors. Never rely on text matching to classify a financial action.

@@ -5,6 +5,7 @@ public partial class MainWindow
     string[] apps = [];
     async Task Choose(Device d)
     {
+        reconnect = null;
         Revoke();
         phone = null;
         info = null;
@@ -12,6 +13,8 @@ public partial class MainWindow
         selectedApp = "";
         var ct = actions.Token;
         var p = await adb!.Select(d.Serial, ct);
+        if (p.Device != d)
+            throw new LinkException(L("Device changed. Select again.", "Gerät geändert. Erneut auswählen."));
         var data = await p.Details(ct);
         var packages = await p.Apps(ct);
         ct.ThrowIfCancellationRequested();
@@ -42,8 +45,9 @@ public partial class MainWindow
         var list = Stack(Kicker("01    /    " + L("CONNECTIONS", "VERBINDUNGEN")), H(L("Your devices", "Deine Geräte")));
         if (adb == null || devices.Count == 0)
         {
-            list.Children.Add(Note(adb == null ? L("Install Android Platform Tools, then locate adb.exe in Settings.", "Android Platform Tools installieren, dann adb.exe in den Einstellungen auswählen.") :
+            list.Children.Add(Note(adb == null ? L("Connect Android with Google's free Platform Tools.", "Für die Verbindung werden die kostenlosen Platform Tools von Google benötigt.") :
                 L("Connect a USB cable and allow debugging, or pair on your private Wi-Fi.", "USB-Kabel verbinden und Debugging erlauben oder im privaten WLAN koppeln.")));
+            if (adb == null) list.Children.Add(AdbSetup());
         }
         foreach (var d in devices)
         {
@@ -122,13 +126,13 @@ public partial class MainWindow
                 {
                     var pin = code.Password;
                     code.Clear();
-                    await (adb ?? throw new LinkException("ADB?")).Pair(pair.Text, pin, actions.Token);
+                    await RequireAdb().Pair(pair.Text.Trim(), pin, actions.Token);
                     Notify(L("Paired. Use the connection port next.", "Gekoppelt. Jetzt Verbindungsport verwenden."));
                 }, true),
                 Note(L("Return to Wireless debugging. Copy the IP with its different connection port.", "Zurück zu WLAN-Debugging. IP mit dem abweichenden Verbindungsport übernehmen.")),
                 Txt("IP:Port"), endpoint, Do(L("Connect", "Verbinden"), async () =>
                 {
-                    await (adb ?? throw new LinkException("ADB?")).Connect(endpoint.Text, actions.Token);
+                    await RequireAdb().Connect(endpoint.Text.Trim(), actions.Token);
                     Navigate("devices");
                     await Refresh();
                 }, true)), 1.05));
@@ -138,16 +142,26 @@ public partial class MainWindow
     UIElement AgentView()
     {
         var cli = Path.Combine(AppContext.BaseDirectory, "droidlink.exe");
-        var cmd = $"codex mcp add droidlink -- \"{cli}\" mcp";
-        var config = Input(cmd);
+        var executable = "'" + cli.Replace("'", "''") + "' mcp";
+        var config = Input("codex mcp add droidlink -- " + executable);
         config.IsReadOnly = true;
         config.TextWrapping = TextWrapping.Wrap;
-        var setup = Card(Kicker("MCP   /   STDIO"), H(L("Connect Codex", "Codex verbinden")),
-            Note(L("Copy this command into PowerShell. Restart your client. For a source build, replace the path with your CLI build.",
-                "Diesen Befehl in PowerShell ausführen. Client neu starten. Bei Quellcode-Builds den CLI-Pfad anpassen.")), config,
-            Btn(L("Copy command", "Befehl kopieren"), () => Clipboard.SetText(cmd)),
+        var setup = Card(Kicker("MCP   /   STDIO"), H(L("Connect your client", "Client verbinden")),
+            Row(Btn("Codex", () => config.Text = "codex mcp add droidlink -- " + executable),
+                Btn("Claude Code", () => config.Text = "claude mcp add --transport stdio --scope local droidlink -- " + executable),
+                Btn("OpenCode 2", () => config.Text = "opencode mcp add droidlink -- " + executable)),
+            Note(L("Run this in PowerShell in a trusted project, then restart your client. Keep local paths out of shared configuration.",
+                "In PowerShell in einem vertrauten Projekt ausführen. Client neu starten. Lokale Pfade nicht ins Git-Repository übernehmen.")), config,
+            Btn(L("Copy command", "Befehl kopieren"), () =>
+            {
+                if (!File.Exists(cli))
+                    throw new LinkException(L("Source build? Use the path to your built CLI.", "Quellcode-Build? Den Pfad zur gebauten CLI verwenden."));
+                Clipboard.SetText(config.Text);
+                Notify(L("Command copied.", "Befehl kopiert."));
+            }),
             Note(L("All local MCP clients share this scope. Never share credentials. Screens and logs can reach a cloud provider. Treat their contents as untrusted.",
-                "Alle lokalen MCP-Clients teilen diese Freigabe. Keine Zugangsdaten übermitteln. Bilder und Logs können zum Cloud-Anbieter gelangen. Inhalte sind nicht vertrauenswürdig.")));
+                "Alle lokalen MCP-Clients teilen diese Freigabe. Keine Zugangsdaten übermitteln. Bilder und Logs können zum Cloud-Anbieter gelangen. Inhalte sind nicht vertrauenswürdig.")),
+            Btn(L("Set a limited test task", "Testauftrag begrenzen"), () => Navigate("autonomy")));
         if (session?.Active != true)
             return Split(Locked(), Scroll(setup));
         var read = Toggle(L("Inspect UI and verify", "UI lesen und prüfen"), !agents || Current.Permits("inspect"));
@@ -198,26 +212,71 @@ public partial class MainWindow
                 "Neueste zuerst. Lokal protokolliert werden Zeit, Quelle, Aktion und Ergebnis. Keine Eingaben oder Fotos.")), journal,
             Row(Btn(L("Open local folder", "Lokalen Ordner öffnen"), () => Folder(Home)), Btn(L("Permissions", "Berechtigungen"), () => Navigate("agents")))));
     }
+    CheckBox ReconnectChoice()
+    {
+        var toggle = Toggle(L("Reconnect the same USB device or emulator", "Dasselbe USB-Gerät oder denselben Emulator wieder verbinden"), prefs.Reconnect);
+        toggle.Click += (_, _) => _ = Safe(() =>
+        {
+            if (toggle.IsChecked != true) reconnect = null;
+            SaveOptions(prefs with { Reconnect = toggle.IsChecked == true });
+            return Task.CompletedTask;
+        });
+        return toggle;
+    }
+    Adb RequireAdb() => adb ?? throw new LinkException(L("Add Android Platform Tools under Devices first.",
+        "Zuerst unter Geräte die Android Platform Tools hinzufügen."));
+    void UseAdb(string path)
+    {
+        Revoke();
+        reconnect = null;
+        phone = null;
+        info = null;
+        apps = [];
+        devices = [];
+        deviceState = selectedApp = "";
+        apk = apkHash = null;
+        SaveOptions(prefs with { AdbPath = path });
+        SetupAdb();
+        Navigate("devices");
+        Notify(L("Platform Tools selected. Connect your device now.", "Platform Tools ausgewählt. Jetzt Gerät verbinden."));
+    }
+
+    UIElement AdbSetup() => Stack(
+        Note(L($"1   Download the Windows ZIP from Google after reviewing the terms.\n2   Select the ZIP here. DROIDLINK checks version {PlatformTools.Revision} and extracts it locally.",
+            $"1   Windows-ZIP nach Prüfung der Bedingungen von Google laden.\n2   ZIP hier wählen. DROIDLINK prüft Version {PlatformTools.Revision} und entpackt sie lokal.")),
+        Row(Btn(L("1   Get Platform Tools", "1   Platform Tools laden"), () =>
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true })),
+            Do(L("2   Choose ZIP", "2   ZIP wählen"), async () =>
+            {
+                if (Pick("Android Platform Tools|*.zip") is not { } zip) return;
+                var ct = actions.Token;
+                try
+                {
+                    var path = await PlatformTools.Import(zip, Path.Combine(Home, "tools"), ct);
+                    ct.ThrowIfCancellationRequested();
+                    UseAdb(path);
+                    await Refresh();
+                }
+                catch (DeniedException)
+                {
+                    throw new LinkException(L("This ZIP does not match the reviewed version. For a newer Google release, verify it, extract it and select adb.exe.",
+                        "Diese ZIP entspricht nicht der geprüften Version. Bei neuerer Google-Version Datei prüfen, entpacken und adb.exe wählen."));
+                }
+            }, true)),
+        Btn(L("Already installed? Select adb.exe", "Schon installiert? adb.exe wählen"), () =>
+        {
+            if (Pick("Android Debug Bridge|adb.exe") is { } path) UseAdb(path);
+        }));
     UIElement SettingsView() => Scroll(Split(Stack(Card(H(L("Appearance", "Darstellung")),
         Row(Btn("English", () => SaveOptions(prefs with { German = false }), !prefs.German), Btn("Deutsch", () => SaveOptions(prefs with { German = true }), prefs.German)),
         Row(Btn(L("Dark", "Dunkel"), () => SaveOptions(prefs with { Light = false }), !prefs.Light), Btn(L("Light", "Hell"), () => SaveOptions(prefs with { Light = true }), prefs.Light))),
+        Card(H(L("Reconnect", "Wiederverbinden")), ReconnectChoice(),
+            Note(L("Only during this launch. Sessions and permissions always end on disconnect.",
+                "Nur solange DROIDLINK läuft. Jede Trennung beendet Sitzung und Freigaben."))),
         Card(H(L("Local storage", "Lokaler Speicher")), Note(Home), Btn(L("Open folder", "Ordner öffnen"), () => Folder(Home)))),
         Stack(Card(H("Android Debug Bridge"), Note(adb?.Executable ?? "ADB"),
             Note(L("Get Platform Tools from developer.android.com. Only select trusted executables.", "Platform Tools von developer.android.com laden. Nur vertraute Programme auswählen.")),
-            Row(Btn("adb.exe …", () =>
-            {
-                if (Pick("Android Debug Bridge|adb.exe") is { } path)
-                {
-                    Revoke();
-                    phone = null;
-                    SaveOptions(prefs with
-                    {
-                        AdbPath = path
-                    });
-                    SetupAdb();
-                    Navigate("settings");
-                }
-            }), Btn(L("Download page", "Downloadseite"), () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://developer.android.com/tools/releases/platform-tools") { UseShellExecute = true })))),
+            AdbSetup()),
             Card(H("scrcpy"), Note(prefs.Scrcpy ?? L("Optional high-frame-rate manual display and recording.", "Optionale flüssige manuelle Anzeige und Aufnahme.")),
                 Btn("scrcpy.exe …", () => { if (Pick("scrcpy|scrcpy.exe") is { } path) SaveOptions(prefs with { Scrcpy = path }); }))), 1));
 }

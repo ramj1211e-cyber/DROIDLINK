@@ -1,5 +1,7 @@
 # CLI and SDK reference
 
+The [portable CLI guide](cli.md) covers the separate .NET 10 ZIP and Ubuntu testing scope. Prefix commands with `dotnet ./droidlink.dll` in that archive.
+
 Use the trusted absolute CLI path. The MSI default is `$env:LOCALAPPDATA\Programs\DROIDLINK\droidlink.exe`. Invoke it with PowerShell's call operator. Success writes one JSON document to stdout except for help and MCP. Progress and prompts use stderr. Exit codes: 0 success, 1 failed test, 2 invalid input or execution error, 130 interrupted outside a report. A cancelled run may return 1 with a stopped step.
 
 | Arguments after droidlink | Scope |

@@ -1,12 +1,12 @@
 # DROIDLINK auf Deutsch
 
-**Give your AI a smartphone.** DROIDLINK verbindet Windows lokal mit einem Android-Gerät. Du kannst einen Test aufzeichnen und ein KI-Programm über MCP einzelne Aktionen anfragen lassen. Version 0.1.1 ist eine frühe Veröffentlichung für Testgeräte.
+**Funktioniert das Formular nach dem nächsten Update noch?** DROIDLINK verbindet Windows mit einem Android-Testgerät. Zeichne einen Ablauf auf, wiederhole ihn nach Änderungen und gib den Prüfbericht ans Team weiter. Oder lass Codex das Formular selbst untersuchen.
 
 ## Installation
 
-1. Installiere auf Windows x64 die [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) für x64. Lade die [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) für Windows und entpacke den vollständigen Ordner.
+1. Windows x64 und ein Testgerät oder einen Emulator bereithalten. MSI und Windows-ZIP enthalten .NET 10 bereits. Falls ADB fehlt, lade die [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) von Google für Windows.
 2. Lade die MSI, die Demo-APK und SHA256SUMS.txt aus den [Releases](https://github.com/ramj1211e-cyber/DROIDLINK/releases). Vergleiche in PowerShell die Prüfsumme über `Get-FileHash .\DROIDLINK-0.1.1-win-x64.msi`. Der Installer besitzt keine kommerzielle Code-Signatur. Bei abweichendem Hash abbrechen. Alternativ die ZIP vollständig entpacken und DroidLink.Desktop.exe starten.
-3. DROIDLINK im Startmenü öffnen. Unter **Einstellungen** Deutsch und bei Bedarf **adb.exe** aus platform-tools wählen.
+3. DROIDLINK im Startmenü öffnen. Unter **Einstellungen** Deutsch wählen. Fehlt ADB, unter **Geräte → ZIP wählen** die Google-ZIP auswählen. DROIDLINK prüft Version 37.0.3 und entpackt sie lokal. Bei neueren Versionen das vertrauenswürdige Archiv prüfen, vollständig entpacken und **adb.exe** auswählen.
 4. Am Testgerät unter Einstellungen → Telefoninfo siebenmal auf Buildnummer tippen. Bei Samsung zuerst Softwareinformationen öffnen. In den Entwickleroptionen USB-Debugging aktivieren. Mit einem Datenkabel verbinden, den Computer prüfen und den Debugging-Dialog am Telefon bestätigen.
 5. Bei WLAN ab Android 11 im privaten Netz „Debugging über WLAN“ einschalten. **Einrichtung** öffnen. Unter „Mit Kopplungscode koppeln“ IP und Port sowie den sechsstelligen Code übernehmen. Danach die Adresse mit dem **anderen Port** aus der WLAN-Debugging-Hauptansicht unter Verbinden eingeben. Keine Freigaben am Router konfigurieren.
 6. Unter **Geräte** das gewünschte Gerät wählen. In **Entwicklung** die Demo-APK auswählen, Hash und Dateipfad kontrollieren und Installation bestätigen. Unter Geräte neu auswählen. Für **org.droidlink.demo** die lokale Sitzung starten. **App öffnen**, dann **Vorschau starten**.
@@ -26,6 +26,14 @@ Im Bereich **Agenten** den angezeigten Befehl kopieren, in PowerShell ausführen
 Optional die Mobile-APK installieren. Am PC Mobile-Freigabe anfordern, App und sechs Zeichen auf beiden Geräten vergleichen, zuerst am Gerät bestätigen und dann am PC. Die Begleit-App kann die Freigabe widerrufen. Auf dem PC beendet **Stopp** oder **Esc** im DROIDLINK-Fenster die Sitzung. Bereits ausgelöste Aktionen können ihre Wirkung behalten. Bei Verbindungsverlust, Wechsel oder Ablauf erneut auswählen. USB-Debugging nach Gebrauch deaktivieren und bei Bedarf Computerautorisierungen widerrufen.
 
 Bei Anfragen nach Bildschirmfoto, UI-Struktur oder Log zeigt die Desktop-App das Ergebnis vor der Weitergabe in einer zweiten Abfrage. Vollständig durchsehen und bei privaten Inhalten ablehnen.
+
+## Ein Auftrag mit festen Grenzen
+
+Auf einem isolierten Emulator mit der Demo aus dem Release die lokale Sitzung starten. Unter **Autonomie** die Aktionen auswählen, zum Beispiel fünf Minuten und 20 Aktionen einstellen. Freigabe prüfen und nur einen vertrauenswürdigen Client öffnen. Auf dem entsperrten Startbildschirm oder in der Demo beginnen.
+
+> Nutze nur DROIDLINK. Lies die Freigabe, öffne die Demo und prüfe das leere Formular. Bestätige den genauen Fehler, tippe das Namensfeld an und probiere einen freigegebenen Testnamen. Prüfe danach den genauen Statustext.
+
+Codex prüfte im Test „Use 3 to 24 letters or digits“, wählte Nova42 und bestätigte „Registration passed“. Die Demo erstellt kein Konto. Nur in der anhand ihrer Prüfsumme erkannten Demo sind autonome Eingaben möglich. Bei eigenen Apps lassen sich vorab ausgewählte Testmerkmale auf Vorhandensein prüfen. Für sonstige Aktionen sind Einzelbestätigungen nötig. Unter **Berichte** lassen sich Workflow-Ergebnisse als JSON und JUnit zusammenfassen. Die KI-Sitzung selbst erscheint im Aktivitätsprotokoll.
 
 ## Grenzen und Hilfe
 

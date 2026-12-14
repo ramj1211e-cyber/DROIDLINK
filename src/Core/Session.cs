@@ -12,7 +12,7 @@ public sealed record Activity(DateTimeOffset Time, Origin Source, string Operati
 public delegate Task<bool> Approval(Origin source, Step step, CancellationToken cancel);
 
 /// <summary>One user-selected transport, package and expiring capability set. No serialized grants.</summary>
-public sealed class Session : IDisposable
+public sealed partial class Session : IDisposable
 {
     readonly CancellationTokenSource stop = new();
     readonly SemaphoreSlim mutex = new(1, 1);
@@ -39,7 +39,7 @@ public sealed class Session : IDisposable
     public Task Revalidate(CancellationToken ct) => Gate(ct);
     public Session(Phone phone, string app, IEnumerable<string> permissions, TimeSpan lifetime,
         Approval? approve = null, Action<Activity>? audit = null, string? trustedDemoSha256 = null,
-        Func<CancellationToken, Task<bool>>? mobile = null)
+        Func<CancellationToken, Task<bool>>? mobile = null, AutonomyGrant? autonomy = null)
     {
         if (!Phone.ValidApp(app) || lifetime <= TimeSpan.Zero || lifetime > TimeSpan.FromHours(1))
             throw new LinkException("Invalid grant.");
@@ -52,6 +52,13 @@ public sealed class Session : IDisposable
         labHash = trustedDemoSha256;
         interlock = mobile;
         allowed = new(permissions);
+        if (autonomy != null)
+        {
+            if (autonomy.App != app || trustedDemoSha256 != null || lifetime > TimeSpan.FromMinutes(autonomy.Minutes)
+                || !allowed.SetEquals(autonomy.Operations))
+                throw new DeniedException("Invalid Autonomy grant.");
+            Autonomy = autonomy;
+        }
         Expires = DateTimeOffset.UtcNow + lifetime;
         stop.CancelAfter(lifetime);
     }
@@ -73,7 +80,7 @@ public sealed class Session : IDisposable
             try
             {
                 if (!await interlock(ct))
-                    throw new LinkException("Mobile approval revoked.");
+                    throw new DeniedException("Mobile approval revoked.");
             }
             catch { Stop(); throw; }
         }
@@ -81,6 +88,11 @@ public sealed class Session : IDisposable
     }
     public async Task<Outcome> RequestInstall(Func<CancellationToken, Task<Outcome>> install, CancellationToken cancel)
     {
+        if (Autonomy != null)
+        {
+            EndAutonomy("install denied");
+            throw new DeniedException("Install is outside the test scope.");
+        }
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, cancel);
         var ct = linked.Token;
         await mutex.WaitAsync(ct);
@@ -99,28 +111,32 @@ public sealed class Session : IDisposable
         {
             Points = input.Points?.ToArray()
         };
-        step.Validate();
+        if (Autonomy == null) step.Validate();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, cancel);
         var ct = linked.Token;
         await mutex.WaitAsync(ct);
         void Note(string s) => log?.Invoke(new(DateTimeOffset.UtcNow, source, step.Op, s));
         try
         {
+            if (Autonomy != null)
+                return await RunAutonomous(step, source, ct);
             Note("requested");
             await Gate(ct);
             if (source != Origin.Manual)
             {
                 if (!allowed.Contains(step.Op) || step.When != null && !allowed.Contains("inspect"))
-                    throw new LinkException("Operation not granted.");
+                    throw new DeniedException("Operation not granted.");
                 var automatic = labHash != null && LabSafe(step);
                 if (automatic)
                 {
-                    var current = await Phone.Version(App, ct);
+                    var current = await Phone.ReadVersion(App, true, ct);
                     if (!current.Sha256.Equals(labHash, StringComparison.OrdinalIgnoreCase))
-                        throw new LinkException("Lab APK changed.");
+                        throw new DeniedException("Lab APK changed.");
                 }
                 else if (confirm == null || !await confirm(source, step, ct))
-                    throw new LinkException("Local approval required or denied.");
+                    throw new DeniedException("Local approval required or denied.");
+                if (!automatic && step.Op is not ("open" or "wait"))
+                    await Phone.VerifyUserApp(App, ct);
             }
             await Gate(ct);
             if (step.Op is "open" or "diagnose")
@@ -131,7 +147,12 @@ public sealed class Session : IDisposable
             Note(result.Skipped ? "skipped" : "completed");
             return result;
         }
-        catch { Note(ct.IsCancellationRequested ? "stopped" : "blocked / failed"); throw; }
+        catch
+        {
+            if (Autonomy != null) EndAutonomy("stopped by scope or state check");
+            else Note(ct.IsCancellationRequested ? "stopped" : "blocked / failed");
+            throw;
+        }
         finally { mutex.Release(); }
     }
     async Task<Outcome> Perform(Step s, CancellationToken ct)
@@ -156,9 +177,9 @@ public sealed class Session : IDisposable
             case "inspect":
                 return new("Untrusted Android UI data", await Phone.Inspect(App, ct));
             case "assert":
-                if (Step.Find(await Phone.Inspect(App, ct), s.Target!) == null)
-                    throw new LinkException("Expected element absent.");
-                return new("Element found");
+                if (!s.Matches(await Phone.Inspect(App, ct)))
+                    throw new LinkException("Expected element or text absent.");
+                return new(s.Value == null ? "Element found" : "Exact text verified");
             case "screenshot":
                 return new("Untrusted Android screen", Image: await Phone.Screen(App, ct));
             case "close":
@@ -183,8 +204,9 @@ public sealed class Session : IDisposable
                 command = ["swipe", .. s.Points!.Select(x => x.ToString()), s.Ms.ToString()];
                 break;
             case "text":
-                var field = (await Phone.Inspect(App, ct)).SingleOrDefault(e => e.Focused && e.Class.EndsWith("EditText", StringComparison.Ordinal));
-                if (field == null || labHash != null && field.Label != "alias")
+                var tree = await Phone.Inspect(App, ct);
+                var field = tree.SingleOrDefault(e => e.Focused && e.Class.EndsWith("EditText", StringComparison.Ordinal));
+                if (field == null || labHash != null && field.Label != "alias" || s.Target != null && Step.Find(tree, s.Target) != field)
                     throw new LinkException("Focus an approved non-password text field first.");
                 command = ["text", s.Value!.Replace(" ", "%s")];
                 break;
@@ -206,6 +228,9 @@ public sealed class Session : IDisposable
         if (plan.App != App)
             throw new LinkException("Workflow app does not match session.");
         Directory.CreateDirectory(folder);
+        var reportPath = Path.Combine(folder, "report.json");
+        if (File.Exists(reportPath) || Directory.EnumerateFiles(folder, "step-*").Any())
+            throw new LinkException("Choose a fresh report directory.");
         var report = new TestReport(plan.Name, App, DateTimeOffset.UtcNow, []);
         foreach (var step in plan.Steps)
         {
@@ -228,16 +253,20 @@ public sealed class Session : IDisposable
                     break;
                 }
                 catch (OperationCanceledException) { status = "stopped"; detail = "Cancelled or expired"; break; }
+                catch (DeniedException denied) { status = "stopped"; detail = denied.Message; break; }
                 catch (Exception ex)
                 {
                     detail = ex is LinkException ? ex.Message : "Execution failed.";
-                    if (tries > step.Retries || !Active || detail.Contains("approval", StringComparison.OrdinalIgnoreCase))
+                    if (tries > step.Retries || !Active)
                         break;
-                    await Task.Delay(350);
+                    try { await Task.Delay(350, Token); }
+                    catch (OperationCanceledException) { status = "stopped"; detail = "Cancelled or expired"; break; }
                 }
             }
             report.Steps.Add(new(number, step.Op, status, tries, timer.ElapsedMilliseconds, detail, file));
-            File.WriteAllText(Path.Combine(folder, "report.json"), Wire.Encode(report, true));
+            var update = Path.Combine(folder, $".report-{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(update, Wire.Encode(report, true));
+            File.Move(update, reportPath, true);
             if (status == "stopped" || status == "failed" && !step.ContinueOnError)
                 break;
         }

@@ -10,7 +10,8 @@ public sealed record Device(string Serial, string State, string Model, string Tr
 {
     public override string ToString() => $"{Model}  ·  {Serial}  ·  {State}";
 }
-public sealed class LinkException(string message) : Exception(message);
+public class LinkException(string message) : Exception(message);
+public sealed class DeniedException(string message) : LinkException(message);
 
 public sealed partial class Adb(string? executable = null)
 {
@@ -57,7 +58,7 @@ public sealed partial class Adb(string? executable = null)
         using var stop = token.Register(() => { try { process.Kill(true); } catch (Exception) { } });
         try
         {
-            var error = process.StandardError.ReadToEndAsync(token);
+            var error = ReadError(process.StandardError, token);
             if (input != null)
                 await process.StandardInput.WriteLineAsync(input.AsMemory(), token);
             process.StandardInput.Close();
@@ -88,6 +89,17 @@ public sealed partial class Adb(string? executable = null)
         }
         finally { if (!process.HasExited) try { process.Kill(true); } catch (InvalidOperationException) { } }
     }
+    static async Task<string> ReadError(StreamReader reader, CancellationToken ct)
+    {
+        var buffer = new char[2048];
+        var output = new StringBuilder();
+        int read;
+        // Continue draining the child while keeping only the part used for diagnostics.
+        while ((read = await reader.ReadAsync(buffer.AsMemory(), ct)) != 0)
+            if (output.Length < 8192)
+                output.Append(buffer, 0, Math.Min(read, 8192 - output.Length));
+        return output.ToString();
+    }
     internal async Task<string> Host(CancellationToken ct, params string[] args) =>
         Encoding.UTF8.GetString(await Run(Executable, args, ct)).Trim();
     public static IReadOnlyList<Device> ParseDevices(string text)
@@ -105,6 +117,15 @@ public sealed partial class Adb(string? executable = null)
         return list;
     }
     public async Task<IReadOnlyList<Device>> Devices(CancellationToken ct = default) => ParseDevices(await Host(ct, "devices", "-l"));
+    public static Device? ReturningDevice(Device previous, IEnumerable<Device> found)
+    {
+        // A LAN address can be reassigned. Restore only a unique USB serial or emulator in this process.
+        if (previous.State != "device" || previous.Serial.Contains(':') ||
+            previous.Serial.EndsWith("._adb-tls-connect._tcp", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var candidates = found.Where(d => d.Serial == previous.Serial).Take(2).ToArray();
+        return candidates is [{ State: "device" } match] && match.Model == previous.Model ? match : null;
+    }
     public static bool PrivateEndpoint(string address)
     {
         if (!IPEndPoint.TryParse(address, out var ep) || ep.AddressFamily != AddressFamily.InterNetwork || ep.ToString() != address || ep.Port < 1024)

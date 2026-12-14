@@ -5,7 +5,8 @@ public partial class MainWindow
     async Task<bool> VerificationMode()
     {
 #if DEBUG
-        if (Environment.GetCommandLineArgs() is [_, "--verify", var serial, var dir] && serial.StartsWith("emulator-"))
+        if (Environment.GetCommandLineArgs() is [_, "--verify", var serial, var dir]
+            && System.Text.RegularExpressions.Regex.IsMatch(serial, @"\Aemulator-[0-9]+\z") && Path.IsPathFullyQualified(dir))
         {
             try
             {
@@ -38,13 +39,18 @@ public partial class MainWindow
                 recording = false;
                 Plan().Save(Path.Combine(dir, "recorded.json"));
                 var recorded = Flow.Load(Path.Combine(dir, "recorded.json"));
+                string replay = Path.Combine(Reports, "replay");
                 using (var lab = new Session(Target, Phone.Demo, Step.Operations, TimeSpan.FromMinutes(3),
                     trustedDemoSha256: await Phone.Digest(Path.Combine(Environment.CurrentDirectory, "artifacts", "droidlink-demo.apk"))))
                 {
-                    if (!(await lab.Run(recorded, Path.Combine(dir, "replay"))).Passed)
+                    if (!(await lab.Run(recorded, replay)).Passed)
                         throw new LinkException("Replay failed");
                     await lab.Execute(test.Steps.Last(), Origin.Agent);
                 }
+                var reviewed = TestReport.Load(Path.Combine(replay, "report.json"));
+                if (!reviewed.Passed || reviewed.Steps.Count != 7)
+                    throw new Exception("Invalid report");
+                ExportSummary(reviewed, Path.Combine(dir, "summary.zip"));
                 inspectButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 for (int i = 0; i < 120 && !inspectButton.IsEnabled; i++)
                     await Task.Delay(150);
@@ -59,6 +65,11 @@ public partial class MainWindow
                 await Picture("control");
                 LoadFlow(Path.Combine(Community, "registration.json"));
                 await Picture("automate");
+                Navigate("reports");
+                await Picture("reports");
+                Navigate("agents");
+                await Picture("agents");
+                Navigate("reports");
                 Start(Phone.Demo, ["screenshot"], true);
                 var testRequest = OnRequest(new("act", new("screenshot")), Current.Token);
                 if (pending == null)
@@ -69,6 +80,9 @@ public partial class MainWindow
                 if (ReviewImage.Source == null)
                     throw new Exception("Missing result review");
                 await Picture("privacy");
+                Zoom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!double.IsPositiveInfinity(ReviewImage.MaxHeight))
+                    throw new Exception("Missing review zoom");
                 Deny.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if ((await testRequest).Result != null)
                     throw new Exception("Denied pixels leaked");
@@ -80,7 +94,27 @@ public partial class MainWindow
                     throw new Exception("Stop button failed");
                 }
                 catch (OperationCanceledException) { }
+                Start(Phone.Demo, Step.Operations, true);
+                LostConnection();
+                await Refresh();
+                if (phone?.Device.Serial != serial || session != null || agents || allowInstall)
+                    throw new Exception("Reconnect did not restore a locked device");
+                devices = devices.Where(x => x.Serial == serial).ToArray();
                 Start(Phone.Demo, Step.Operations, false);
+                var fingerprint = await Target.Version(Phone.Demo);
+                if (fingerprint.Sha256.Equals(AutonomyGrant.RegistrationHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    await Manual(new("close"));
+                    var grant = new AutonomyGrant(Phone.Demo, fingerprint.Sha256, 5, 20, true, true, true);
+                    await ActivateAutonomy(Current, grant, null);
+                    foreach (var step in new Step[] { new("open"), new("inspect"), new("tap", "label:register"),
+                        new("assert", "label:status", "Use 3 to 24 letters or digits") })
+                        if ((await OnRequest(new("act", step), life.Token)).Error is { } err) throw new Exception(err);
+                    await Picture("autonomy");
+                    if ((await OnRequest(new("act", new("screenshot")), life.Token)).Result != null || session?.Active == true)
+                        throw new Exception("Autonomy failed to revoke");
+                    Start(Phone.Demo, Step.Operations, false);
+                }
                 prefs = prefs with
                 {
                     German = true,
@@ -92,13 +126,20 @@ public partial class MainWindow
                 await Picture("devices");
                 Width = 980;
                 Height = 660;
-                foreach (var name in new[] { "agents", "activity", "guide", "community", "settings", "lab", "automate", "control" })
+                foreach (var name in new[] { "agents", "activity", "guide", "community", "settings", "lab", "automate", "control", "reports", "autonomy" })
                 {
                     Navigate(name);
                     if (name == "control")
                         await Frame(Current.Token);
                     await Picture("compact-" + name);
                 }
+                Revoke();
+                phone = null;
+                adb = null;
+                info = null;
+                devices = [];
+                Navigate("devices");
+                await Picture("setup");
                 File.WriteAllText(Path.Combine(dir, "result.txt"), "OK");
             }
             catch (Exception e) { File.WriteAllText(Path.Combine(dir, "result.txt"), e.ToString()); }

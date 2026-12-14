@@ -22,6 +22,8 @@ if($Emulator){
     dotnet run -c Release --project src/Tests -- --emulator $Emulator $apk "$dir/negative"
     if($LASTEXITCODE){throw "Emulator checks failed"}
     if($WithCodex){
+        node scripts/cancel-check.mjs $cli $Emulator $apk
+        if($LASTEXITCODE){throw "MCP cancellation test failed"}
         node scripts/codex-check.mjs $cli $Emulator $apk
         if($LASTEXITCODE){throw "Codex test failed"}
     }

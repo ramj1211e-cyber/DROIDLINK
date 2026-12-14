@@ -22,21 +22,48 @@ When a desktop-connected client requests a screenshot, UI tree or log, a second 
 
 ![Desktop preview before sharing an Android screenshot](assets/privacy.png)
 
+## Authorize a bounded test
+
+Use an isolated device with no private data. Connect the normal MCP server as above. Start a local session, then open **Autonomy**. Select 1–10 minutes, 1–40 actions and the operations you need. Check the APK digest, device and limits before accepting. A client may still display its own approval prompts. Keep one trusted client open.
+
+- **Offline registration** allows the pinned release APK to be opened once as the first action. Allow tap and text only if needed. The agent can inspect four controls, tap the alias, submit or reset the temporary form and type one of four test aliases into an empty, focused field. It cannot request arbitrary text, coordinates, screenshots, logs or installation.
+- **Your test app** must be a single APK in the foreground. Register up to 12 exact IDs such as `id:dev.sample:id/ready` or content descriptions such as `label:droidlink.test.ready`. Only the presence of these markers is returned. For example, assert that the ready marker appears after launching a local build yourself. No raw text or automatic input.
+- **Stop** ends the grant. An unexpected view, a disallowed operation, timeout, lost transport, mobile veto or exhausted budget also stops the job. Inspect **Activity** to follow it. Desktop reconnection never restores access.
+
+Try asking Codex to read the grant, open and inspect the demo, submit an empty form, assert the validation text, tap the alias, enter an approved test alias, submit and verify the resulting status. A real Codex CLI model turn used 11 Android actions. These were its two successful assertions.
+
+```json
+[
+  {"op":"assert","target":"label:status","value":"Use 3 to 24 letters or digits"},
+  {"op":"assert","target":"label:status","value":"Registration passed"}
+]
+```
+
+For a separate disposable emulator only, a local operator can launch `droidlink.exe mcp --autonomy emulator-5554 SHA256 20 6`. Replace the serial and SHA256 with the verified release demo values. This grants the offline profile immediately for up to 20 actions and six minutes, independently of Desktop. End that process or close its input to revoke it. Do not leave this command in a persistent client configuration. No model or credential is bundled.
+
 ## Other clients
 
 [Claude Code](https://code.claude.com/docs/en/mcp), using the PowerShell variable above:
 
 ```powershell
-claude mcp add --transport stdio droidlink -- $cli mcp
+claude mcp add --transport stdio --scope local droidlink -- $cli mcp
+claude mcp get droidlink
 ```
 
-[OpenCode](https://opencode.ai/docs/mcp-servers/) configuration, using an example portable location:
+[OpenCode 2](https://opencode.ai/docs/mcp-servers/) with the same PowerShell variable, from a trusted local project:
+
+```powershell
+opencode mcp add droidlink -- $cli mcp
+opencode mcp list
+```
+
+Wait for the local service to start and run the list command again if it initially reports no servers. The command writes the executable path to your project's configuration. Keep machine-specific paths out of shared Git commits. The equivalent version 2 configuration uses `mcp.servers`:
 
 ```json
-{"mcp":{"droidlink":{"type":"local","command":["C:\\Tools\\DROIDLINK\\droidlink.exe","mcp"],"enabled":true}}}
+{"mcp":{"servers":{"droidlink":{"type":"local","command":["C:\\Tools\\DROIDLINK\\droidlink.exe","mcp"]}}}}
 ```
 
-Other local MCP clients can launch the same command with the argument array `["mcp"]`. For clients using mcpServers, configure an absolute command and that array. Configure a tool-capable local model in the client. No model is included. Clients other than Codex have not been independently tested.
+For older OpenCode 1 clients, check the version-specific format. Other local MCP clients can launch the same command with the argument array `["mcp"]`. For clients using mcpServers, configure an absolute command and that array. Configure a tool-capable local model in the client. No model is included. Claude Code and OpenCode were connection-tested in isolated profiles. Only Codex was exercised through Android tool calls.
 
 ## Contract
 

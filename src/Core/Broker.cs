@@ -52,13 +52,22 @@ public static class Broker
             try
             {
                 var request = await Read<Request>(pipe, 8192, deadline.Token);
-                var reply = await handle(request, deadline.Token);
+                // Each connection carries one request. A closed client must also dismiss any live approval.
+                var disconnected = pipe.ReadAsync(new byte[1].AsMemory(), deadline.Token).AsTask();
+                var action = handle(request, deadline.Token);
+                if (await Task.WhenAny(action, disconnected) == disconnected)
+                    await deadline.CancelAsync();
+                var reply = await action;
+                deadline.Token.ThrowIfCancellationRequested();
                 await Write(pipe, reply, deadline.Token);
+                await deadline.CancelAsync();
+                try { await disconnected; } catch (OperationCanceledException) { }
             }
             catch (Exception e) when (e is IOException or OperationCanceledException or System.Text.Json.JsonException or LinkException)
             {
                 // A disconnected or malformed peer cannot terminate the listener.
             }
+            finally { await deadline.CancelAsync(); }
         }
     }
     public static async Task<Reply> Dispatch(Session? session, Request request, CancellationToken ct,
@@ -68,12 +77,18 @@ public static class Broker
         {
             if (session?.Active != true)
                 throw new LinkException("No active grant.");
+            if (session.Autonomy != null && !((request.Tool is "devices" or "apps") && request.Step == null
+                || request.Tool == "act" && request.Step != null))
+            {
+                session.EndAutonomy("unsupported request");
+                throw new DeniedException("Test scope exceeded. Access revoked.");
+            }
             return request.Tool switch
             {
-                "devices" => new(new(Wire.Encode(new[] { new { device = session.Phone.Device.Model, app = session.App, until = session.Expires } }))),
-                "apps" => new(new(Wire.Encode(new[] { session.App }))),
-                "act" when request.Step != null => new(await session.Execute(request.Step, Origin.Agent, ct)),
-                "install" when install != null => new(await session.RequestInstall(install, ct)),
+                "devices" when request.Step == null => new(new(Wire.Encode(new[] { new { device = session.Phone.Device.Model, app = session.App, until = session.Expires, grant = session.PublicScope } }))),
+                "apps" when request.Step == null => new(new(Wire.Encode(new[] { session.App }))),
+                "act" when request.Step != null && (session.Autonomy != null || request.Step is { When: null, Retries: 0, ContinueOnError: false }) => new(await session.Execute(request.Step, Origin.Agent, ct)),
+                "install" when install != null && request.Step == null => new(await session.RequestInstall(install, ct)),
                 _ => new(Error: "Unsupported tool or no approved APK.")
             };
         }

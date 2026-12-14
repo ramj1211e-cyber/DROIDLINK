@@ -18,6 +18,7 @@ try
         install SERIAL APK SHA256
         validate FLOW | run SERIAL FLOW OUTPUT [--lab SHA256]
         mcp | mcp --lab EMULATOR_SERIAL SHA256
+        mcp --autonomy EMULATOR_SERIAL DEMO_SHA256 MAX_ACTIONS MINUTES
         Ctrl+C stops a run. Keep inputs local and review all workflows.
         """);
         return 0;

@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.1 — 2026-12-14 · Windows packaging correction
+## 0.1.1 — 2026-12-14 · Test a form with Codex
+
+- Add a time and action budget for one APK on one isolated device. Only the pinned offline demo permits autonomous input. Custom test apps support presence checks for approved markers.
+- Support exact expected text on a selected element, MCP cancellation, a live activity view, automatic revocation and reconnection without restoring permissions.
+- Review reports, export JSON and JUnit summaries and schedule a finite series of workflow replays.
+- Bundle .NET 10.0.16 with the Windows MSI and ZIP, verify the Google Platform Tools ZIP on import and provide a smaller managed CLI package for .NET 10.
+- Exercise the registration task with a real Codex model, including both error and success assertions. See [the agent guide](docs/agents.md).
 
 - Require a clean Git checkout for release packaging and verify the revision embedded in all three managed assemblies. The 0.1.0 Windows binaries were built from the reviewed working tree before its final commit, so their informational version referenced the preceding commit.
 - Normalize license and guide line endings in the distribution and order portable ZIP entries by ordinal path.

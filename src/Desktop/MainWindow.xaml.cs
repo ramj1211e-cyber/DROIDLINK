@@ -13,14 +13,24 @@ namespace DroidLink.Desktop;
 
 public partial class MainWindow : Window
 {
-    internal record Options(bool German = false, bool Light = false, string? AdbPath = null, string? Scrcpy = null);
-    static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidLink");
+    internal record Options(bool German = false, bool Light = false, string? AdbPath = null, string? Scrcpy = null, bool Reconnect = true);
+    static readonly string Home = StorageRoot();
+    static string StorageRoot()
+    {
+#if DEBUG
+        if (Environment.GetCommandLineArgs() is [_, "--verify", var serial, var dir]
+            && System.Text.RegularExpressions.Regex.IsMatch(serial, @"\Aemulator-[0-9]+\z") && Path.IsPathFullyQualified(dir))
+            return Path.Combine(dir, "profile");
+#endif
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidLink");
+    }
     static readonly string SettingsFile = Path.Combine(Home, "settings.json");
     static readonly string Community = Path.Combine(AppContext.BaseDirectory, "community");
     static readonly string Library = Path.Combine(Home, "workflows");
     Options prefs;
     Adb? adb;
     Phone? phone;
+    Device? reconnect;
     Session? session;
     string selectedApp = "", page = "devices", deviceState = "", mobileNonce = "";
     Info? info;
@@ -94,11 +104,31 @@ public partial class MainWindow : Window
         try
         {
             adb = new(prefs.AdbPath);
+            if (!File.Exists(adb.Executable)) adb = new();
         }
-        catch (Exception e) { adb = null; Notify(e.Message); }
+        catch (Exception) { adb = null; Notify(L("Add Android Platform Tools in Devices.", "Unter Geräte die Android Platform Tools hinzufügen.")); }
     }
     void Notify(string msg)
     {
+        if (prefs.German) msg = msg switch
+        {
+            "Use private IPv4:port and the six-digit pairing code." => "Private IPv4-Adresse mit Port und sechsstelligen Kopplungscode eingeben.",
+            "Use private IPv4:port." => "Private IPv4-Adresse mit Port eingeben.",
+            "Pairing failed. Check code and pairing port." => "Kopplung fehlgeschlagen. Neuen Code und Kopplungsport prüfen.",
+            "Check the connection port on the Wireless debugging page." => "Verbindungsport auf der Seite „Debugging über WLAN“ prüfen.",
+            "Android command timed out." => "Android antwortet nicht. Gerät und Verbindung prüfen.",
+            "Android command failed. Check connection, permissions and device state." => "Android-Befehl fehlgeschlagen. Verbindung, Freigaben und Gerätestatus prüfen.",
+            "Device missing, unauthorized or offline. Accept USB debugging and reconnect." => "Gerät fehlt, ist gesperrt oder offline. USB-Debugging erlauben und neu verbinden.",
+            "Expected element or text absent." => "Erwartetes Element oder Text fehlt.",
+            "Expected test screen missing." or "Unexpected registration state." => "Unerwartete Ansicht. Demo zurücksetzen und erneut starten.",
+            "Use one test APK, 1–10 minutes and 1–40 actions." => "Eine Test-APK, 1–10 Minuten und 1–40 Aktionen angeben.",
+            "Review 1–12 exact test IDs or label:droidlink.test. markers." => "1–12 genaue Test-IDs oder Merkmale mit label:droidlink.test. prüfen.",
+            "Start from the unlocked launcher or approved test app." => "Auf dem entsperrten Startbildschirm oder in der freigegebenen App beginnen.",
+            "Focus an approved non-password text field first." => "Zuerst ein freigegebenes Textfeld ohne Passwort antippen.",
+            "Mobile approval absent." => "Mobile-Freigabe fehlt.",
+            "Invalid step. Check operation, selector, text, delay and retry limits." => "Schritt ungültig. Aktion, Selektor, Text, Wartezeit und Wiederholungen prüfen.",
+            _ => msg
+        };
         Status.Text = msg;
         Status.ToolTip = msg;
     }
@@ -135,13 +165,20 @@ public partial class MainWindow : Window
             Notify(L("Cannot write audit log", "Protokoll nicht beschreibbar"));
         }
         if (item.Source == Origin.Agent)
+        {
             Notify(line);
+            UpdateBadge();
+        }
     }
     async Task<bool> Ask(string question, string detail, CancellationToken ct, byte[]? image = null)
     {
         if (pending != null || ct.IsCancellationRequested)
             return false;
+        ReviewScroll.MaxHeight = Math.Clamp(ActualHeight - 405, 170, 490);
+        ReviewImage.MaxHeight = Math.Max(105, ReviewScroll.MaxHeight - 70);
         ReviewImage.Source = image == null ? null : LoadPng(image);
+        Zoom.Visibility = image == null ? Visibility.Collapsed : Visibility.Visible;
+        Zoom.Content = L("Zoom in", "Vergrößern");
         ReviewScroll.ScrollToTop();
         Question.Text = question;
         Detail.Text = detail;
@@ -159,6 +196,13 @@ public partial class MainWindow : Window
         }
         finally { Shade.Visibility = Visibility.Collapsed; Detail.Text = ""; ReviewImage.Source = null; Body.IsEnabled = true; Nav.IsEnabled = FootNav.IsEnabled = true; pending = null; }
     }
+    void ZoomClick(object sender, RoutedEventArgs e)
+    {
+        bool enlarge = !double.IsPositiveInfinity(ReviewImage.MaxHeight);
+        ReviewImage.MaxHeight = enlarge ? double.PositiveInfinity : Math.Max(105, ReviewScroll.MaxHeight - 70);
+        Zoom.Content = enlarge ? L("Fit", "Einpassen") : L("Zoom in", "Vergrößern");
+        ReviewScroll.ScrollToTop();
+    }
     void DenyClick(object sender, RoutedEventArgs e) => pending?.TrySetResult(false);
     void AllowClick(object sender, RoutedEventArgs e) => pending?.TrySetResult(true);
     Task<bool> Approve(Origin origin, Step step, CancellationToken ct) => Ask(
@@ -173,7 +217,7 @@ public partial class MainWindow : Window
         if (busyRun)
             return new(Error: "A local workflow is running.");
         var reply = await Broker.Dispatch(scope, req, ct, allowInstall ? c => InstallSelected(c, Origin.Agent) : null);
-        if (reply.Result is { } result && (result.Image != null || result.Diagnostic != null || result.Nodes != null))
+        if (reply.Result is { } result && (result.Image != null || result.Diagnostic != null || result.Nodes != null && scope.Autonomy == null))
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(scope.Token, ct);
             var detail = result.Diagnostic ?? (result.Nodes != null ? Wire.Encode(result.Nodes, true) : "");
@@ -195,6 +239,7 @@ public partial class MainWindow : Window
     }
     void EmergencyClick(object sender, RoutedEventArgs e)
     {
+        reconnect = null;
         Revoke();
         Log(new(DateTimeOffset.Now, Origin.Manual, "session", "emergency stop"));
         Navigate(page);
@@ -207,6 +252,10 @@ public partial class MainWindow : Window
         mobileNonce = "";
         recording = false;
         live = false;
+        preview?.Cancel();
+        if (display != null) display.Source = null;
+        nodes.Clear();
+        press = null;
         pending?.TrySetResult(false);
         session?.Stop();
         session = null;
@@ -215,6 +264,18 @@ public partial class MainWindow : Window
         StopMirror();
         UpdateBadge();
     }
+    void LostConnection()
+    {
+        reconnect = prefs.Reconnect ? phone?.Device : null;
+        Revoke();
+        phone = null;
+        info = null;
+        apps = [];
+        selectedApp = "";
+        apk = apkHash = null;
+        Navigate("devices");
+        Notify(L("Connection lost. Access revoked.", "Verbindung verloren. Zugriff widerrufen."));
+    }
     Phone Target => phone ?? throw new LinkException(L("Select a device first.", "Zuerst ein Gerät wählen."));
     Session Current => session is { Active: true } s ? s : throw new LinkException(L("Grant access in Devices first.", "Zuerst unter Geräte freigeben."));
     void UpdateBadge()
@@ -222,6 +283,12 @@ public partial class MainWindow : Window
         Connection.Text = phone?.Device.Model ?? L("No device selected", "Kein Gerät gewählt");
         Lamp.Fill = B(phone != null ? "Accent" : "Muted");
         SessionLabel.Text = session is { Active: true } ? (agents ? "MCP  •  " : "") + selectedApp + "   /   " + session.Expires.LocalDateTime.ToString("HH:mm") : L("Local only  •  Locked", "Nur lokal  •  Gesperrt");
+        if (session is { Active: true, Autonomy: { } grant } job)
+        {
+            string progress = $"{job.Used} / {grant.Maximum}   ·   " + L("actions", "Aktionen");
+            if (budget != null) budget.Text = progress;
+            SessionLabel.Text = "MCP   /   " + L("Autonomy", "Autonomie") + "   ·   " + progress + "   ·   " + job.Expires.LocalDateTime.ToString("HH:mm:ss");
+        }
     }
     async Task Refresh()
     {
@@ -232,22 +299,27 @@ public partial class MainWindow : Window
         {
             if (session?.Active == false)
             {
+                var limited = session.Autonomy != null;
                 Revoke();
                 Navigate(page);
+                if (limited) Notify(L("Autonomy ended. Review Activity for the last event.", "Autonomie beendet. Letztes Ereignis unter Aktivität prüfen."));
             }
             if (adb == null)
                 return;
-            var found = await adb.Devices(life.Token);
-            if (phone != null && !found.Contains(phone.Device))
-            {
-                Revoke();
-                phone = null;
-                info = null;
-                selectedApp = "";
-                Navigate("devices");
-                Notify(L("Connection changed. Select again.", "Verbindung geändert. Gerät erneut auswählen."));
-            }
+            var client = adb;
+            var found = await client.Devices(life.Token);
+            if (client != adb || life.IsCancellationRequested)
+                return;
             devices = found;
+            if (phone != null && !found.Contains(phone.Device))
+                LostConnection();
+            if (prefs.Reconnect && phone == null && reconnect is { } known && pending == null
+                && Adb.ReturningDevice(known, found) is { } returned)
+            {
+                await Choose(returned);
+                Notify(L("Device reconnected. Start a new session to grant access.",
+                    "Gerät wieder verbunden. Für den Zugriff eine neue Sitzung starten."));
+            }
             var key = Wire.Encode(devices);
             if (key != deviceState)
             {
@@ -255,22 +327,38 @@ public partial class MainWindow : Window
                 if (page == "devices" && pending == null)
                     Navigate(page);
             }
-            if (session is { Active: true } active && mobileNonce != "" && phone != null &&
+            if (session is { Active: true, Autonomy: not null } guarded)
+            {
+                try { await guarded.CheckAutonomy(life.Token); }
+                catch (Exception) when (guarded == session && !guarded.Active)
+                {
+                    Revoke();
+                    Navigate("activity");
+                    Notify(L("Autonomy stopped after an unexpected device or app state.", "Autonomie wegen unerwartetem Geräte- oder App-Zustand gestoppt."));
+                }
+            }
+            else if (session is { Active: true } active && mobileNonce != "" && phone != null &&
                 !await phone.MobileActive(mobileNonce, active.Token) && active == session)
             {
                 EmergencyClick(this, new());
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (phone != null) { Revoke(); phone = null; Navigate("devices"); } Notify(ex.Message); }
+        catch (Exception ex) { if (phone != null) LostConnection(); Notify(ex.Message); }
         finally { scanning = false; UpdateBadge(); }
     }
     void Navigate(string target)
     {
+        if (session is { Active: true, Autonomy: not null } && target is "control" or "lab" or "automate" or "agents")
+        {
+            target = "autonomy";
+            Notify(L("Stop Autonomy before switching controls.", "Autonomie vor dem Wechsel der Steuerung stoppen."));
+        }
         page = target;
         live = false;
         preview?.Cancel();
         journal = null;
+        budget = null;
         Nav.Children.Clear();
         FootNav.Children.Clear();
         void Item(string key, string icon, string label, bool foot = false)
@@ -303,8 +391,10 @@ public partial class MainWindow : Window
         Item("devices", "\uE8CC", L("Devices", "Geräte"));
         Item("control", "\uE8EA", L("Live control", "Live-Steuerung"));
         Item("agents", "\uE950", L("Agents", "Agenten"));
+        Item("autonomy", "\uE945", L("Autonomy", "Autonomie"));
         Item("automate", "\uE768", L("Automations", "Automationen"));
         Item("lab", "\uE943", L("Developer", "Entwicklung"));
+        Item("reports", "\uE9D5", L("Reports", "Berichte"));
         Label(L("RESOURCES", "RESSOURCEN"));
         Item("community", "\uE716", "Community");
         Item("activity", "\uE81C", L("Activity", "Aktivität"));
@@ -312,8 +402,8 @@ public partial class MainWindow : Window
         Item("settings", "\uE713", L("Settings", "Einstellungen"), true);
         Overline.Text = page switch
         {
-            "agents" => "DROIDLINK   /   AI",
-            "lab" => "DROIDLINK   /   DEVELOPER",
+            "agents" or "autonomy" => "DROIDLINK   /   AI",
+            "lab" or "reports" => "DROIDLINK   /   DEVELOPER",
             "automate" => "DROIDLINK   /   AUTOMATE",
             "community" => "DROIDLINK   /   COMMUNITY",
             _ => "DROIDLINK   /   CONTROL"
@@ -323,12 +413,14 @@ public partial class MainWindow : Window
         {
             "control" => ControlView(),
             "agents" => AgentView(),
+            "autonomy" => AutonomyView(),
             "guide" => Guide(),
             "settings" => SettingsView(),
             "activity" => ActivityView(),
             "automate" => FlowView(),
             "community" => LibraryView(),
             "lab" => LabView(),
+            "reports" => ReportsView(),
             _ => DevicesView()
         };
     }

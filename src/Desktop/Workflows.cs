@@ -46,12 +46,18 @@ public partial class MainWindow
             points.IsEnabled = op is "tap" or "swipe";
             ms.IsEnabled = op is "wait" or "swipe";
             retry.IsEnabled = op is "assert" or "inspect" or "screenshot" or "diagnose";
-            if (!selector.IsEnabled) selector.Clear();
-            if (!value.IsEnabled) value.Clear();
-            if (!points.IsEnabled) points.Clear();
-            if (!ms.IsEnabled) ms.Text = "0";
-            else if (ms.Text == "0") ms.Text = op == "wait" ? "1000" : "300";
-            if (!retry.IsEnabled) retry.Text = "0";
+            if (!selector.IsEnabled)
+                selector.Clear();
+            if (!value.IsEnabled)
+                value.Clear();
+            if (!points.IsEnabled)
+                points.Clear();
+            if (!ms.IsEnabled)
+                ms.Text = "0";
+            else if (ms.Text == "0")
+                ms.Text = op == "wait" ? "1000" : "300";
+            if (!retry.IsEnabled)
+                retry.Text = "0";
         }
         ops.SelectionChanged += (_, _) => SetFields();
         SetFields();
@@ -89,6 +95,18 @@ public partial class MainWindow
             RefreshSteps(j);
         }
         var delay = Input("0");
+        var count = Input("1");
+        var gap = Input("0");
+        count.TextChanged += (_, _) =>
+        {
+            if (int.TryParse(count.Text, out int times))
+            {
+                if (times == 1)
+                    gap.Text = "0";
+                else if (times > 1 && gap.Text == "0")
+                    gap.Text = "30";
+            }
+        };
         async Task Run()
         {
             if (busyRun || mirror is { HasExited: false })
@@ -97,19 +115,25 @@ public partial class MainWindow
             var plan = Plan();
             if (plan.App != grant.App)
                 throw new LinkException(L("App mismatch.", "Andere App freigegeben."));
-            if (!int.TryParse(delay.Text, out int minutes) || minutes < 0 || minutes > 14 || DateTimeOffset.UtcNow.AddMinutes(minutes) >= grant.Expires)
+            if (!int.TryParse(delay.Text, out int minutes) || !int.TryParse(count.Text, out int repeats)
+                || !int.TryParse(gap.Text, out int seconds))
+                throw new LinkException(L("Use whole numbers for the schedule.", "Ganze Zahlen für die Zeitplanung eingeben."));
+            var schedule = new RunSchedule(minutes, repeats, seconds);
+            if (DateTimeOffset.UtcNow + schedule.MinimumDuration() >= grant.Expires)
                 throw new LinkException(L("Choose a start within this session.", "Start innerhalb der Sitzung wählen."));
             if (!await Ask(L("Run this workflow?", "Diesen Ablauf starten?"),
-                $"{grant.Phone.Device.Model}   /   +{minutes} min\n" + Wire.Encode(plan, true), grant.Token))
+                $"{grant.Phone.Device.Model}   /   +{minutes} min   /   {repeats} ×   /   {seconds} s\n" + Wire.Encode(plan, true), grant.Token))
                 return;
             busyRun = true;
             try
             {
                 Notify(L("Scheduled. Keep this window open.", "Geplant. Fenster geöffnet lassen."));
-                await Task.Delay(TimeSpan.FromMinutes(minutes), grant.Token);
-                string folder = Path.Combine(Reports, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
-                var report = await grant.Run(plan, folder, grant.Token);
-                Notify((report.Passed ? L("Passed", "Bestanden") : L("Failed or stopped", "Fehler oder Stopp")) + "   ·   " + folder);
+                string folder = Path.Combine(Reports, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6]);
+                var runs = await schedule.Run(grant, plan, folder, n => Notify($"{plan.Name}   ·   {n} / {repeats}"));
+                bool passed = runs.Count == repeats && runs.All(x => x.Passed);
+                Notify((passed ? L("Passed", "Bestanden") : L("Failed or stopped", "Fehler oder Stopp")) + $"   ·   {runs.Count} / {repeats}   ·   " + L("Reports", "Berichte"));
+                if (page == "automate" && session == grant)
+                    Navigate("reports");
             }
             finally { busyRun = false; }
         }
@@ -134,8 +158,12 @@ public partial class MainWindow
                 Notify(L("Saved in Community → Local", "Unter Community → Lokal gespeichert"));
             }, true), Btn(L("Import", "Importieren"), () => { if (Pick("Workflow|*.json") is { } path) LoadFlow(path); }),
                 Btn(L("Export", "Exportieren"), () => { if (Save("Workflow|*.json", "flow.json") is { } path) Plan().Save(path); }))),
-            Card(H(L("Run locally", "Lokal ausführen")), Txt(L("Start in minutes · 0 = now", "Start in Minuten · 0 = sofort")), delay,
-                Row(Do(L("Review & run", "Prüfen & starten"), Run, true), Btn(L("Reports", "Berichte"), () => Folder(Reports)))))),
+            Card(H(L("Run locally", "Lokal ausführen")),
+                Split(Stack(Txt(L("Start in minutes", "Start in Minuten")), delay),
+                    Split(Stack(Txt(L("Runs", "Läufe")), count), Stack(Txt(L("Gap (s)", "Pause (s)")), gap), 1), .75),
+                Row(Do(L("Review & run", "Prüfen & starten"), Run, true), Btn(L("Reports", "Berichte"), () => Navigate("reports"))),
+                Note(L("Up to 10 runs in this session. Each step needs approval. A failure ends the series.",
+                    "Bis zu 10 Läufe in der Sitzung. Jeden Schritt bestätigen. Ein Fehler beendet die Serie."))))),
             Scroll(Card(H(L("Step editor", "Schritt bearbeiten")), ops,
                 Row(Btn(L("Add", "Hinzufügen"), () =>
                 {
@@ -160,16 +188,16 @@ public partial class MainWindow
         {
             var box = Stack(H(title));
             if (Directory.Exists(folder))
-            foreach (var path in Directory.GetFiles(folder, "*.json").Order())
-            {
-                try
+                foreach (var path in Directory.GetFiles(folder, "*.json").Order())
                 {
-                    var f = Flow.Load(path);
-                    box.Children.Add(Card(Kicker($"V1   /   {f.Steps.Count} " + L("STEPS", "SCHRITTE")), H(f.Name), Note(f.App),
-                        Btn(L("Review workflow", "Ablauf prüfen"), () => LoadFlow(path))));
+                    try
+                    {
+                        var f = Flow.Load(path);
+                        box.Children.Add(Card(Kicker($"V1   /   {f.Steps.Count} " + L("STEPS", "SCHRITTE")), H(f.Name), Note(f.App),
+                            Btn(L("Review workflow", "Ablauf prüfen"), () => LoadFlow(path))));
+                    }
+                    catch (Exception e) { box.Children.Add(Note(Path.GetFileName(path) + " · " + e.Message)); }
                 }
-                catch (Exception e) { box.Children.Add(Note(Path.GetFileName(path) + " · " + e.Message)); }
-            }
             if (box.Children.Count == 1)
                 box.Children.Add(Note(L("Save a workflow in Automations to see it here.", "Unter Automationen speichern, um Abläufe hier zu sehen.")));
             return box;

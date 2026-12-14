@@ -1,9 +1,11 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Payload,[string]$Revision)
+param([Parameter(Mandatory)][string]$Payload,[string]$Revision,[switch]$CliOnly)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Payload).Path
-foreach($name in 'DroidLink.Desktop.dll','DroidLink.Core.dll','droidlink.dll'){
+$assemblies=@('DroidLink.Core.dll','droidlink.dll')
+if(!$CliOnly){$assemblies+='DroidLink.Desktop.dll'}
+foreach($name in $assemblies){
     $path=Join-Path $root $name
     $pe=[Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($path))
     try {
@@ -42,4 +44,4 @@ foreach($name in 'DroidLink.Desktop.dll','DroidLink.Core.dll','droidlink.dll'){
         } finally { $provider.Dispose() }
     } finally { $pe.Dispose() }
 }
-"Verified virtual document paths and source metadata in all three managed assemblies."
+"Verified virtual document paths and source metadata in $($assemblies.Count) managed assemblies."

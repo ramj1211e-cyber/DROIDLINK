@@ -7,9 +7,9 @@ $root=Split-Path $PSScriptRoot
 Set-Location $root
 $dir=(Resolve-Path $Release).Path
 $checks=Get-Content "$dir/SHA256SUMS.txt"
-if($checks.Count -ne 4 -or ($checks | Sort-Object -Unique).Count -ne 4){throw "Expected four unique downloads"}
+if($checks.Count -ne 5 -or ($checks | Sort-Object -Unique).Count -ne 5){throw "Expected five unique downloads"}
 foreach($line in $checks){
-    if($line -notmatch '^([0-9a-f]{64})  (DROIDLINK-0\.1\.1-(?:win-x64\.(?:zip|msi)|(?:demo|mobile)\.apk))$'){throw "Unexpected manifest item"}
+    if($line -notmatch '^([0-9a-f]{64})  (DROIDLINK-0\.1\.1-(?:cli-dotnet10\.zip|win-x64\.(?:zip|msi)|(?:demo|mobile)\.apk))$'){throw "Unexpected manifest item"}
     $name=$Matches[2]
     $expected=$Matches[1]
     if((Get-FileHash "$dir/$name").Hash -ne $expected){throw "Hash mismatch: $name"}
@@ -32,4 +32,8 @@ foreach($file in $files){
 }
 & $executable validate "$base\community\registration.json" | Out-Null
 if($LASTEXITCODE){throw "Packaged CLI failed"}
-"Verified four hashes and $($files.Count) identical payload files."
+Expand-Archive "$dir\DROIDLINK-0.1.1-cli-dotnet10.zip" "$work\cli"
+& "$PSScriptRoot/verify-symbols.ps1" -Payload "$work\cli" -CliOnly
+dotnet "$work\cli\droidlink.dll" validate "$work\cli\community\registration.json" | Out-Null
+if($LASTEXITCODE){throw "Portable CLI failed"}
+"Verified five hashes, portable CLI and $($files.Count) identical Windows payload files."

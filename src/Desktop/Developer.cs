@@ -122,7 +122,7 @@ public partial class MainWindow
                         using var writer = new StreamWriter(zip.CreateEntry("diagnostics.txt").Open());
                         writer.Write(details.Text);
                     }
-                }), Btn(L("Test runs", "Testläufe"), () => Folder(Reports))),
+                }), Btn(L("Test runs", "Testläufe"), () => Navigate("reports"))),
                 Btn(L("Open workflow editor", "Ablauf bearbeiten"), () => Navigate("automate"))), 1.04));
     }
 }
