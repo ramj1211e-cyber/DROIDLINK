@@ -7,7 +7,7 @@ $ext = if ($IsWindows) { '.exe' } else { '' }
 $cli = Join-Path $root "src/Cli/bin/Release/net10.0/droidlink$ext"
 $tests = Join-Path $root 'src/Tests/bin/Release/net10.0'
 $files = @("DroidLink.Tests$ext", 'DroidLink.Tests.dll', 'DroidLink.Tests.deps.json',
-    'DroidLink.Tests.runtimeconfig.json', 'DroidLink.Core.dll')
+    'DroidLink.Tests.runtimeconfig.json', 'DroidLink.Core.dll', 'droidlink.dll')
 if (!(Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Build the CLI with scripts/check.ps1 first.' }
 foreach ($name in $files) {
     if (!(Test-Path -LiteralPath (Join-Path $tests $name) -PathType Leaf)) { throw 'Build src/Tests in Release first.' }
