@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="DROIDLINK" Manufacturer="DROIDLINK contributors"
+           Version="VERSION_HERE" Language="1033" UpgradeCode="EF934064-DCAE-4BD1-A815-A741F4F4CF47">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64"/>
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer DROIDLINK is installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="DroidLink.ico" SourceFile="ICON_PATH"/>
+    <Property Id="ARPPRODUCTICON" Value="DroidLink.ico"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ramj1211e-cyber/DROIDLINK"/>
+    <UIRef Id="WixUI_Minimal"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="DROIDLINK">
+            <Directory Id="COMMUNITY" Name="community"/>
+            <Directory Id="SCHEMAS" Name="schemas"/>
+            <Directory Id="LICENSES" Name="licenses"/>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+    <ComponentGroup Id="Files">
+      <!-- components -->
+      <Component Id="Link" Directory="ProgramMenuFolder" Guid="16B632D3-D405-4105-9865-E2F7BA88F67D" Win64="yes">
+        <Shortcut Id="Launch" Name="DROIDLINK" Target="[INSTALLDIR]DroidLink.Desktop.exe" WorkingDirectory="INSTALLDIR" Icon="DroidLink.ico"/>
+        <RemoveFolder Id="RemoveCommunity" Directory="COMMUNITY" On="uninstall"/>
+        <RemoveFolder Id="RemoveSchemas" Directory="SCHEMAS" On="uninstall"/>
+        <RemoveFolder Id="RemoveLicenses" Directory="LICENSES" On="uninstall"/>
+        <RemoveFolder Id="RemoveApp" Directory="INSTALLDIR" On="uninstall"/>
+        <RemoveFolder Id="RemoveProgramsIfEmpty" Directory="ProgramsDir" On="uninstall"/>
+        <RegistryValue Root="HKCU" Key="Software\DroidLink" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
+      </Component>
+    </ComponentGroup>
+    <Feature Id="Complete" Level="1"><ComponentGroupRef Id="Files"/></Feature>
+  </Product>
+</Wix>

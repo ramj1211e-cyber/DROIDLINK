@@ -1,0 +1,26 @@
+name: Bug report
+description: Reproduce a problem without personal device data
+body:
+  - type: markdown
+    attributes:
+      value: "For vulnerabilities use SECURITY.md. Remove identities, tokens, serial numbers and personal information."
+  - type: input
+    id: versions
+    attributes:
+      label: DROIDLINK, Windows and Android versions
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Environment
+      options:
+        - Physical device
+        - Emulator
+        - Desktop only
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected behavior and observed result
+    validations:
+      required: true
