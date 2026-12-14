@@ -34,6 +34,8 @@ The build may fetch runtime packs. The check runs offline with a temporary home 
 
 Keep the entire publish directory together. This is a self-contained build, not the [managed CLI ZIP](cli.md) or a single-file download. A cross-build alone is **not** a native pass. Record the commit, OS, CPU, SDK and test output separately for each run. These checks do not verify USB, wireless transport, a live MCP client, signing or notarization.
 
+The optional [Standalone CLI checks](../.github/workflows/standalone-cli.yml) workflow runs the same commands on Ubuntu x64, Apple silicon and Intel Macs. Start it manually on a reviewed ref when hosted runners are available. It does not publish binaries or replace local release checks.
+
 **Reference run:** At `16fed8e` plus this check, the Linux x64 CLI passed on Debian 13 (SDK 10.0.405, .NET 10.0.16, Node 24.24.0). Both macOS targets cross-built as Mach-O executables, but neither was run on macOS. The separate full Linux test suite could not complete on that host because local Unix sockets were unavailable.
 
 ## Dedicated emulator only
