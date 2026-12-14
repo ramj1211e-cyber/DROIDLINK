@@ -30,6 +30,17 @@ Without -WithCodex the run is local .NET + Android. With it, scripts/codex-check
 
 For desktop UI checks build Debug, install the same demo and run the Debug desktop executable with `--verify emulator-5554 ABSOLUTE_OUTPUT_DIRECTORY` from the checkout. This test-only path records and replays the demo and writes actual rendered WPF views. Inspect every image for personal information before publishing. Release builds exclude the verification path.
 
+## Standalone Linux CLI check
+
+From a .NET 10 SDK checkout, publish a self-contained Linux x64 CLI. Run the result on Linux x64 or Ubuntu on WSL; a binary produced on Windows cannot run as a Windows executable. The smoke check starts the actual binary with a clean environment, validates every bundled example and checks a rejection without connecting to Android.
+
+```sh
+dotnet publish src/Cli -c Release -r linux-x64 --self-contained true -o artifacts/linux-x64
+bash scripts/check-linux-cli.sh artifacts/linux-x64/droidlink
+```
+
+This does not validate native USB or Wi-Fi transport, distro-wide compatibility, macOS, or release packaging. On WSL, copy the output to the Linux filesystem if the Windows mount does not permit execution.
+
 ## Package
 
 Build official releases from a clean Git checkout with the public GitHub origin. The script verifies embedded assembly versions and Source Link against HEAD. It rejects uncommitted files and unmapped source paths. For ZIP reproduction use the same release commit, repository origin, SDK, platform and PowerShell version. A source ZIP without Git metadata cannot reproduce the Git revision in the assemblies. The 0.1.1 bundle reuses the unchanged 0.1.0 Android test fixtures.
