@@ -21,13 +21,22 @@
 <section class="hero wrap">
 <div class="intro">
 <p class="eyebrow"><span class="dot"></span> LOCAL FIRST &nbsp; / &nbsp; APACHE 2.0</p>
-<h1>Give your AI<br>a <em>smartphone.</em></h1>
-<p class="lead">Connect an Android device, record a test and let Codex run it with your approval. Keep the controls on your Windows desktop.</p>
-<div class="buttons"><a class="primary" href="#download">Get DROIDLINK ↓</a><a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/manual.md">Read the guide ↗</a></div>
-<p class="fine">Windows x64 &nbsp; · &nbsp; Android &nbsp; · &nbsp; No DROIDLINK account</p>
+<h1>Test Android apps <em>with Codex.</em></h1>
+<p class="lead">Check a form on a real device, record a bug and replay the steps after the next update. Share a test report with your team. No code required.</p>
+<div class="buttons"><a class="primary" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/DROIDLINK-0.1.1-win-x64.msi">Download for Windows ↓</a><a href="#demo">Watch the test ▶</a></div>
+<p class="fine">v0.1.1 &nbsp; · &nbsp; x64 &nbsp; · &nbsp; .NET included &nbsp; · &nbsp; <a href="#download">ZIP, demo and checksums</a></p>
 </div>
 <figure class="hero-shot"><a href="assets/control.png" aria-label="View full-size live control screenshot"><img src="assets/control.png" alt="DROIDLINK showing the real registration test in the Android emulator" width="1264" height="841" fetchpriority="high"></a>
 <figcaption><span>LAB &nbsp; / &nbsp; ANDROID 11 EMULATOR</span><span>Registration passed</span></figcaption></figure>
+</section>
+<section id="demo" class="wrap block pair">
+<div><p class="eyebrow">CODEX &nbsp; / &nbsp; ANDROID 11 EMULATOR</p>
+<h2>Does the form catch a missing name?</h2>
+<p>We asked Codex to test an offline registration form. It found the fields, submitted the empty form and verified the exact error message.</p>
+<p>Then it typed <b>Nova42</b> and checked for <em>Registration passed</em>. The demo creates no account.</p>
+<p>Run the same check without AI from the Community library. Export the result as JSON and JUnit and compare it after each build.</p>
+<a href="#guide">Try it on your device ↓</a></div>
+<div class="clip"><img alt="The empty form shows a validation error. Entering Nova42 produces Registration passed." src="assets/codex-registration.gif" width="324" height="576" loading="lazy"><p class="fine">Actual Codex session · 11 actions · 8× speed</p></div>
 </section>
 <section id="product" class="wrap block">
 <p class="eyebrow">01 &nbsp; / &nbsp; WORKSPACE</p>
@@ -46,27 +55,29 @@
 <p class="eyebrow">02 &nbsp; / &nbsp; DOWNLOAD</p>
 <h2>Try it on a test device.</h2>
 <div class="pair">
-<div><h3>Windows x64 <small>early access</small></h3>
-<p>We withdrew the first Windows packages to correct their build metadata. You can build the desktop from source while the new installer and portable ZIP are being verified.</p>
-<div class="buttons"><a class="primary" href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/build.md">Build from source ↗</a><a href="https://github.com/ramj1211e-cyber/DROIDLINK/releases">Releases ↗</a></div>
-<p class="fine">Check the Android downloads against the <a href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.0/SHA256SUMS.txt">SHA-256 checksums</a>.</p></div>
+<div><h3>Windows x64 <small>v0.1.1</small></h3>
+<p>Install for your Windows account or extract the portable ZIP. Both include .NET 10. Download the demo APK to try the registration test.</p>
+<div class="buttons"><a class="primary" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/DROIDLINK-0.1.1-win-x64.msi">Download installer ↓</a><a href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/DROIDLINK-0.1.1-win-x64.zip">Portable ZIP ↓</a></div>
+<p class="fine">Windows builds are unsigned. Verify the <a href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/SHA256SUMS.txt">SHA-256 checksums</a> before installation.</p></div>
 <div>
-<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.0/DROIDLINK-0.1.0-demo.apk">Offline registration demo APK <b>↓</b></a>
-<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.0/DROIDLINK-0.1.0-mobile.apk">Optional Mobile interlock APK <b>↓</b></a>
-<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/tag/v0.1.0">Release notes and source <b>↗</b></a>
+<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/DROIDLINK-0.1.1-demo.apk">Offline registration demo APK <b>↓</b></a>
+<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/DROIDLINK-0.1.1-mobile.apk">Optional Mobile approval APK <b>↓</b></a>
+<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/download/v0.1.1/DROIDLINK-0.1.1-cli-dotnet10.zip">CLI for .NET 10 · ZIP <b>↓</b></a>
+<a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/releases/tag/v0.1.1">Release notes and source <b>↗</b></a>
 <a class="line" href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/verification.md">Test evidence and limitations <b>↗</b></a>
 </div></div></div></section>
 <section id="guide" class="wrap block">
 <p class="eyebrow">03 &nbsp; / &nbsp; QUICKSTART</p>
 <h2>Run your first registration check.</h2>
-<ol><li><h3>Connect</h3><p>Install the prerequisites and select adb.exe in Settings. Enable USB debugging and approve your own computer on Android.</p><a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/install.md">Setup and Wi-Fi pairing ↗</a></li>
+<ol><li><h3>Connect</h3><p>Start DROIDLINK. If needed, use Devices to download and import Google’s Platform Tools ZIP. Enable USB debugging and approve your own computer on Android.</p><a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/install.md">Setup and Wi-Fi pairing ↗</a></li>
 <li><h3>Install the demo</h3><p>Choose your device and install the Lab APK in Developer. Select org.droidlink.demo and open a local session.</p><a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/manual.md">Desktop handbook ↗</a></li>
 <li><h3>Review and run</h3><p>Open Offline registration in Community. Review the steps, approve the prompts and check the final assertion.</p><a href="https://github.com/ramj1211e-cyber/DROIDLINK/tree/main/community">Browse workflows ↗</a></li></ol>
 </section>
 <section id="developers" class="wrap block">
 <p class="eyebrow">04 &nbsp; / &nbsp; DEVELOPERS</p>
 <div class="pair"><div><h2>Bring your own agent.</h2>
-<p>Connect Codex through local MCP. Claude Code, OpenCode and other stdio clients have setup instructions. Codex is the client tested in this release.</p>
+<p>Use Agents to copy your Codex command. Restart Codex and grant access to one test app. With Autonomy you can pre-approve up to 40 actions for 10 minutes. Only the verified demo allows autonomous input. For your own app you can pre-approve checks for selected test markers.</p>
+<p>Codex ran the form test. Claude Code and OpenCode were connection-tested.</p>
 <p>Build an APK, inspect filtered logcat, compare screenshots and export run results to JUnit. The CLI and SDK work without the GUI for the offline Lab.</p>
 <div class="buttons"><a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/agents.md">Connect MCP ↗</a><a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/docs/sdk.md">CLI and SDK ↗</a></div></div>
 <div class="terminal"><div>POWERSHELL <span>MSI INSTALL</span></div>
@@ -86,7 +97,7 @@ codex mcp list</code></pre>
 <div class="pair"><h2>Before you connect.</h2><div>
 <details open><summary>Do I need AI or a subscription?</summary><p>No. Manual control and recorded workflows run locally. External agents may have their own fees.</p></details>
 <details><summary>Does this need root?</summary><p>No. DROIDLINK uses Android debugging with your approval. Protected screens and unavailable controls stay restricted.</p></details>
-<details><summary>Can I schedule a test?</summary><p>Set a one-time delay within an open desktop session. Normal workflows still require approval. The restricted Lab mode supports local unattended tests.</p></details>
+<details><summary>Can I schedule a test?</summary><p>Delay a run or schedule up to ten repetitions within an open session. Normal workflows require approval. The restricted Lab mode supports local unattended tests.</p></details>
 <details><summary>How can I contribute?</summary><p>Start with a reviewed workflow, a reproducible issue or a patch. Read the <a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/CONTRIBUTING.md">contribution guide</a>.</p></details>
 <details><summary>What comes next?</summary><p>More device coverage, better selector handling and platform validation. See the <a href="https://github.com/ramj1211e-cyber/DROIDLINK/blob/main/ROADMAP.md">roadmap</a>.</p></details>
 </div></div></section>

@@ -37,7 +37,7 @@ Build official releases from a clean Git checkout with the public GitHub origin.
 ```powershell
 ./scripts/package.ps1 -Wix $env:WIX_BIN
 ./scripts/verify-release.ps1
-node scripts/stdio-check.mjs ./src/Cli/bin/Release/net10.0/droidlink.exe
+node scripts/stdio-check.mjs (Get-ChildItem artifacts/pkg-*/app/droidlink.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 ```
 
 The script builds the Windows desktop and CLI, copies notices and community data, writes a stable-order ZIP, links a per-user MSI, copies both signed APKs and calculates SHA256SUMS.txt under artifacts/release. ICE91 reflects the intentional per-user installation. ICE61 can appear for same-version upgrades. Use fresh version numbers for releases. The icon is checked in and can be rebuilt with scripts/icon.ps1.
@@ -46,4 +46,4 @@ Builds are repeatable from source. PE compilation uses deterministic options. By
 
 ## Publishing
 
-Review the release gate and sanitized screenshots. Commit reviewed files only and create tag v0.1.1 at the reviewed commit. Upload the five files from artifacts/release as a GitHub prerelease. Verify public asset sizes and digests. Serve docs/ statically. GitHub Pages can use main /docs with .nojekyll, subject to GitHub's built-in deployment availability. No Actions YAML is required. If Pages deployment is unavailable, the same folder can be served by a static HTTP server. No database or credentials are required.
+Review the release gate and sanitized screenshots. Tag the exact reviewed commit and upload the six files from artifacts/release. Compare anonymous downloads with the local manifest. The Windows builds include .NET 10.0.16 and the managed CLI ZIP requires a separate .NET 10 runtime. GitHub Pages serves main /docs with .nojekyll. The [Linux check](../ops/linux-ci) runs on a separate host without hosted Actions. No server is required to use DROIDLINK.
