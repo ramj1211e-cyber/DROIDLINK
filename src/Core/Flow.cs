@@ -41,6 +41,21 @@ public sealed record Step(string Op, string? Target = null, string? Value = null
         }
         return null;
     }
+    // Only the innermost unambiguous clickable rectangle represents the recorded tap.
+    // Equal or partially overlapping targets must not be resolved by UI traversal order.
+    public static string? PreferTap(IReadOnlyList<Element> nodes, double x, double y)
+    {
+        var hits = nodes.Where(n => n.Clickable && n.Left <= x && x < n.Right && n.Top <= y && y < n.Bottom).ToArray();
+        if (hits.Length == 0)
+            return null;
+        static long Area(Element n) => ((long)n.Right - n.Left) * ((long)n.Bottom - n.Top);
+        var hit = hits.MinBy(Area)!;
+        if (hits.Any(n => !ReferenceEquals(n, hit) &&
+            (Area(n) <= Area(hit) || n.Left > hit.Left || n.Top > hit.Top || n.Right < hit.Right || n.Bottom < hit.Bottom)) ||
+            hits.Count(n => ReferenceEquals(n, hit)) != 1)
+            return null;
+        return Prefer(nodes, hit);
+    }
     public void Validate()
     {
         bool valid = Operations.Contains(Op) && Retries is >= 0 and <= 3 &&
