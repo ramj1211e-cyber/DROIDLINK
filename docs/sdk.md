@@ -14,6 +14,7 @@ Use the trusted absolute CLI path. The MSI default is `$env:LOCALAPPDATA\Program
 | connect IPv4:PORT | Private LAN debugging connection |
 | install SERIAL APK SHA256 | Install or replace this exact local APK |
 | validate FLOW | Parse, validate and normalize without device access |
+| compare BASELINE.json CANDIDATE.json | [Offline comparison](cli.md#compare-two-runs-offline) of the same workflow. Exit 1 for a failing candidate or lost coverage. |
 | run SERIAL FLOW OUTPUT | Show plan, prompt per step. Choose a fresh output directory. |
 | run SERIAL FLOW OUTPUT --lab SHA256 | Explicit trust in a known offline demo build. Restricted subset only without prompting. |
 | mcp | Current-user desktop bridge |
@@ -32,6 +33,8 @@ const plan = await link.validate('community/registration.json');
 console.log(plan.name, plan.steps.length);
 ```
 
+Use `await link.compare('before/report.json', 'after/report.json')` to read a [comparison](../schemas/comparison-v1.schema.json) without touching a device. Check `accepted`, not just `candidatePassed`: both exit 0 and exit 1 return results. Incompatible or invalid input rejects the promise.
+
 Pass an AbortSignal as the second factory argument to cancel. runLab returns the report even for an assertion failure. Check passed. The wrapper does not approve interactive actions.
 
 ## .NET
@@ -47,5 +50,7 @@ using var session = new Session(phone, Phone.Demo, Step.Operations,
 var report = await session.Run(flow, args[3]);
 return report.Passed ? 0 : 1;
 ```
+
+For offline comparisons use `ReportComparison.Between(TestReport.Load(baselinePath), TestReport.Load(candidatePath))`. The output contains no identifiers, raw messages or artifact paths. The check compares a shared sequence of operations, not a workflow fingerprint.
 
 Only pass a hash from a reviewed build of the included fixture. End a session with Stop or Dispose. For multi-device tests, create one session and report directory per explicitly selected serial. Use [the JUnit converter](../examples/junit.mjs) for local CI. See [workflow](../schemas/workflow-v1.schema.json) and [report](../schemas/report-v1.schema.json) contracts. A stdio client discovers MCP schemas through tools/list.

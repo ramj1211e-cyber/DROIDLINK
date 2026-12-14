@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DROIDLINK offline report comparison v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "baselinePassed",
+    "candidatePassed",
+    "steps",
+    "newFailures",
+    "recoveries",
+    "lostCoverage",
+    "accepted"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "baselinePassed": {
+      "type": "boolean"
+    },
+    "candidatePassed": {
+      "type": "boolean"
+    },
+    "newFailures": {
+      "$ref": "#/$defs/count"
+    },
+    "recoveries": {
+      "$ref": "#/$defs/count"
+    },
+    "lostCoverage": {
+      "$ref": "#/$defs/count"
+    },
+    "accepted": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "stopped",
+        "skipped",
+        "notRun"
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "duration": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "op",
+        "baselineStatus",
+        "candidateStatus",
+        "change"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "op": {
+          "enum": [
+            "open",
+            "close",
+            "inspect",
+            "screenshot",
+            "tap",
+            "swipe",
+            "text",
+            "back",
+            "assert",
+            "wait",
+            "diagnose"
+          ]
+        },
+        "baselineStatus": {
+          "$ref": "#/$defs/status"
+        },
+        "candidateStatus": {
+          "$ref": "#/$defs/status"
+        },
+        "baselineAttempts": {
+          "$ref": "#/$defs/attempts"
+        },
+        "candidateAttempts": {
+          "$ref": "#/$defs/attempts"
+        },
+        "baselineMs": {
+          "$ref": "#/$defs/duration"
+        },
+        "candidateMs": {
+          "$ref": "#/$defs/duration"
+        },
+        "elapsedDeltaMs": {
+          "type": "integer"
+        },
+        "change": {
+          "enum": [
+            "unchanged",
+            "changed",
+            "newFailure",
+            "recovered",
+            "lostCoverage",
+            "newCoverage"
+          ]
+        }
+      }
+    }
+  }
+}
