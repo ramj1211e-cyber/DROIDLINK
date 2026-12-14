@@ -80,6 +80,8 @@ Reject(() => readOnly.Authorize(new("tap", "id:dev.sample:id/ready"), 0), "custo
 Reject(() => readOnly.Authorize(new("assert", "id:dev.sample:id/ready", "ok"), 0), "custom app text probe");
 foreach (var selector in new[] { "label:arbitrary", "text:content", "id:dev.other:id/test", "label:droidlink.test.", "id:dev.sample:id/" })
     Reject(() => new AutonomyGrant("dev.sample", pinned, 1, 1, false, false, false, [selector]), "invalid marker");
+await TestAppChecks.Run(Check, Reject);
+if (args is ["--test-plan", var qaSerial, var qaApk]) await TestAppChecks.Emulator(qaSerial, qaApk, Check);
 Element[] form = [
     els[0] with { Label = "alias", Class = "android.widget.EditText", Clickable = true, Text = "Milo8" },
     els[0] with { Label = "register", Class = "android.widget.Button", Clickable = true, Text = "Register" },

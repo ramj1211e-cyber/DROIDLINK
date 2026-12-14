@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "app": "org.example.counter.droidlinktest",
+  "states": ["empty", "added", "cleared"],
+  "actions": ["increment", "reset"]
+}

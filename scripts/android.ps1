@@ -1,11 +1,12 @@
 #requires -Version 7.2
-param([ValidateSet("demo","mobile","all")][string]$App="all",
-      [string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
+param([ValidateSet("demo","mobile","qa","all")][string]$App="all",
+      [string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME,
+      [string]$PlatformJar,[string]$BuildTools)
 $ErrorActionPreference="Stop"
 $root=Split-Path $PSScriptRoot
-if (!$Sdk -or !$Jdk) { throw "Set ANDROID_HOME and JAVA_HOME first." }
-$android=Join-Path $Sdk "platforms/android-36/android.jar"
-$bt=Join-Path $Sdk "build-tools/36.0.0"
+if (!$Jdk -or (!$Sdk -and (!$PlatformJar -or !$BuildTools))) { throw "Set ANDROID_HOME and JAVA_HOME first." }
+$android=if ($PlatformJar) { $PlatformJar } else { Join-Path $Sdk "platforms/android-36/android.jar" }
+$bt=if ($BuildTools) { $BuildTools } else { Join-Path $Sdk "build-tools/36.0.0" }
 $env:JAVA_HOME=$Jdk
 $env:PATH="$(Join-Path $Jdk bin)$([IO.Path]::PathSeparator)$env:PATH"
 function Invoke-Checked([string]$Tool, [string[]]$Params) {
@@ -25,7 +26,9 @@ foreach ($name in $(if ($App -eq 'all'){'demo','mobile'}else{$App})){
     $apk=Join-Path $out "droidlink-$name.apk"
     Invoke-Checked javac (@("-encoding","UTF-8","--release","8","-cp",$android,"-d","$temp/classes") + (Get-ChildItem "$source/*.java").FullName)
     Invoke-Checked "$bt/d8" (@("--min-api","26","--lib",$android,"--output",$temp) + (Get-ChildItem "$temp/classes" -Filter *.class -Recurse).FullName)
-    Invoke-Checked "$bt/aapt2" @("link","-I",$android,"--manifest","$source/AndroidManifest.xml","-o","$temp/raw.apk")
+    $link=@("link","-I",$android,"--manifest","$source/AndroidManifest.xml","-o","$temp/raw.apk")
+    if ($name -eq "qa") { $link+=@("-A","$source/assets") }
+    Invoke-Checked "$bt/aapt2" $link
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=[IO.Compression.ZipFile]::Open("$temp/raw.apk","Update")
     try {

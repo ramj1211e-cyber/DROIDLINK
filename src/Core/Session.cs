@@ -57,6 +57,7 @@ public sealed partial class Session : IDisposable
             if (autonomy.App != app || trustedDemoSha256 != null || lifetime > TimeSpan.FromMinutes(autonomy.Minutes)
                 || !allowed.SetEquals(autonomy.Operations))
                 throw new DeniedException("Invalid Autonomy grant.");
+            autonomy.Claim(phone);
             Autonomy = autonomy;
         }
         Expires = DateTimeOffset.UtcNow + lifetime;

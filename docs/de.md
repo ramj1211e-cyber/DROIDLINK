@@ -33,7 +33,9 @@ Auf einem isolierten Emulator mit der Demo aus dem Release die lokale Sitzung st
 
 > Nutze nur DROIDLINK. Lies die Freigabe, öffne die Demo und prüfe das leere Formular. Bestätige den genauen Fehler, tippe das Namensfeld an und probiere einen freigegebenen Testnamen. Prüfe danach den genauen Statustext.
 
-Codex prüfte im Test „Use 3 to 24 letters or digits“, wählte Nova42 und bestätigte „Registration passed“. Die Demo erstellt kein Konto. Nur in der anhand ihrer Prüfsumme erkannten Demo sind autonome Eingaben möglich. Bei eigenen Apps lassen sich vorab ausgewählte Testmerkmale auf Vorhandensein prüfen. Für sonstige Aktionen sind Einzelbestätigungen nötig. Unter **Berichte** lassen sich Workflow-Ergebnisse als JSON und JUnit zusammenfassen. Die KI-Sitzung selbst erscheint im Aktivitätsprotokoll.
+Codex prüfte im Test „Use 3 to 24 letters or digits“, wählte Nova42 und bestätigte „Registration passed“. Die Demo erstellt kein Konto. In Version 0.1.1 sind autonome Eingaben nur in der anhand ihrer Prüfsumme erkannten Demo möglich. Bei eigenen Apps lassen sich vorab ausgewählte Testmerkmale auf Vorhandensein prüfen. Für sonstige Aktionen sind Einzelbestätigungen nötig. Unter **Berichte** lassen sich Workflow-Ergebnisse als JSON und JUnit zusammenfassen. Die KI-Sitzung selbst erscheint im Aktivitätsprotokoll.
+
+**Neu im Quellcode, nicht im Download 0.1.1:** Mit einem [Entwickler-Testplan](test-apps.md) kannst du deine eigene, nur für Tests gebaute App auf einem isolierten Emulator prüfen. Die App legt die Abfolge von Zustandsprüfungen und Schaltflächen fest. Unter **Autonomie** wählst du die lokale Test-APK aus und bestätigst Gerät, Prüfsumme und den vollständigen Ablauf. Das funktioniert nicht auf einem echten Smartphone, mit fremden Apps oder für freie Texteingaben. Nach der letzten Prüfung endet die Freigabe automatisch.
 
 ## Grenzen und Hilfe
 

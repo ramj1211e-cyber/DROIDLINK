@@ -15,13 +15,14 @@ public partial class MainWindow
             UpdateBadge();
             return Scroll(Split(Stack(
                 Card(Kicker("MCP   /   " + L("AUTONOMY ON", "AUTONOMIE AKTIV")),
-                    H(active.Registration ? L("Offline registration", "Offline-Registrierung") : L("Check markers", "Merkmale prüfen")),
+                    H(active.TestPlan != null ? L("Developer test plan", "Entwickler-Testplan") :
+                        active.Registration ? L("Offline registration", "Offline-Registrierung") : L("Check markers", "Merkmale prüfen")),
                     Note(scope.Phone.Device.Model + "\n" + scope.App),
                     budget, Note(L("Expires at ", "Endet um ") + scope.Expires.LocalDateTime.ToString("HH:mm:ss")),
                     Note(string.Join("   ·   ", active.Operations)),
                     Btn(L("Stop and revoke", "Stoppen und widerrufen"), () => EmergencyClick(this, new()), true)),
                 Card(H(L("Approved scope", "Freigabe")),
-                    Note(string.Join("\n", active.Markers)),
+                    Note(active.TestPlan?.Summary ?? string.Join("\n", active.Markers)),
                     Note(active.Operations.Contains("text") ? AutonomyGrant.TestNames : L("Text input disabled", "Texteingabe deaktiviert")))),
                 Card(Kicker(L("ACTIVITY", "AKTIVITÄT")), H(L("Live actions", "Live-Aktionen")),
                     Note(L("Stop at any time with Esc in this window. Unexpected actions or screens end the grant.",
@@ -42,13 +43,23 @@ public partial class MainWindow
         markers.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         var isolation = Toggle(L("This is an isolated test device with no private data.",
             "Dies ist ein isoliertes Testgerät ohne private Daten."));
+        bool eligible = !demo && scope.App.EndsWith(".droidlinktest", StringComparison.Ordinal)
+            && scope.Phone.Device.Serial.StartsWith("emulator-", StringComparison.Ordinal);
+        var usePlan = Toggle(L("I own this test-only APK. Use its ordered test on my disposable QA emulator.",
+            "Dies ist meine eigene Test-APK. Ihren Testplan auf meinem isolierten Einweg-Emulator ausführen."));
+        usePlan.Visibility = eligible ? Visibility.Visible : Visibility.Collapsed;
+        usePlan.Checked += (_, _) => markers.IsEnabled = false;
+        usePlan.Unchecked += (_, _) => markers.IsEnabled = true;
         var settings = demo ? Stack(launch, tap, type, Note(AutonomyGrant.TestNames)) :
             Stack(Note(L("Keep the test app open. Enter up to 12 exact id: or label:droidlink.test. selectors, one per line.",
-                "Test-App geöffnet lassen. Bis zu 12 genaue Selektoren mit id: oder label:droidlink.test. eingeben, einen pro Zeile.")), markers);
+                "Test-App geöffnet lassen. Bis zu 12 genaue Selektoren mit id: oder label:droidlink.test. eingeben, einen pro Zeile.")), markers, usePlan);
         tap.Unchecked += (_, _) => { type.IsChecked = false; type.IsEnabled = false; };
         tap.Checked += (_, _) => type.IsEnabled = true;
         var help = L("The pinned Lab can test the form and reset its temporary alias. Other test apps allow read-only checks of approved markers. No screenshots, coordinates, logs, arbitrary typing or installations.",
             "Das geprüfte Lab kann das Formular testen und den Testnamen zurücksetzen. Bei anderen Test-Apps werden nur freigegebene Merkmale geprüft. Keine Bilder, Koordinaten, Logs, freien Texte oder Installationen.");
+        if (eligible)
+            help = L("Keep marker checks read-only, or select your local test APK during review. A developer plan allows only its ordered assertions and app-owned button actions. Requires an empty QA emulator started with -prop qemu.droidlink.qa=1.",
+                "Merkmale nur lesen oder bei der Prüfung die eigene Test-APK auswählen. Der Testplan erlaubt nur seine Prüfungen und app-eigenen Schaltflächen in fester Reihenfolge. Leeren QA-Emulator mit -prop qemu.droidlink.qa=1 starten.");
         async Task Begin()
         {
             if (isolation.IsChecked != true || busyRun || mirror is { HasExited: false } || recording)
@@ -60,9 +71,17 @@ public partial class MainWindow
             var fingerprint = await target.Version(scope.App, ct);
             if (demo && fingerprint.Sha256.ToUpperInvariant() != AutonomyGrant.RegistrationHash)
                 throw new DeniedException(L("Install the reviewed release demo for autonomous input.", "Für autonome Eingaben die geprüfte Demo aus dem Release installieren."));
-            var grant = new AutonomyGrant(scope.App, fingerprint.Sha256, duration, maximum,
-                launch.IsChecked == true, tap.IsChecked == true, type.IsChecked == true,
-                markers.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            AutonomyGrant grant;
+            if (eligible && usePlan.IsChecked == true)
+            {
+                if (Pick("Test APK|*.apk") is not { } path) return;
+                var plan = await TestAppPlan.Read(path, scope.App, fingerprint.Sha256, ct);
+                grant = await AutonomyGrant.PrepareTestApp(target, plan, duration, maximum, ct);
+            }
+            else
+                grant = new AutonomyGrant(scope.App, fingerprint.Sha256, duration, maximum,
+                    launch.IsChecked == true, tap.IsChecked == true, type.IsChecked == true,
+                    markers.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             string? nonce = null;
             if (mobile.IsChecked == true)
             {
@@ -73,8 +92,10 @@ public partial class MainWindow
                     || !await target.MobileActive(nonce, ct))
                     throw new DeniedException(L("Mobile approval absent.", "Mobile-Freigabe fehlt."));
             }
-            var detail = $"{target.Device.Model}   /   {target.Device.Serial}\n{scope.App}\n{maximum} ×   /   {duration} min\n" +
-                string.Join(", ", grant.Operations) + "\n" + string.Join(", ", grant.Markers) + "\n" +
+            var detail = $"{target.Device.Model}   /   {target.Device.Serial}\n{scope.App}\n{grant.Maximum} ×   /   {duration} min\n" +
+                string.Join(", ", grant.Operations) + "\n" + (grant.TestPlan?.Summary ?? string.Join(", ", grant.Markers)) + "\n" +
+                (grant.TestPlan != null ? L("Only authorize safe, offline test handlers you wrote and reviewed.\n",
+                    "Nur selbst geschriebene und geprüfte, harmlose Offline-Testaktionen freigeben.\n") : "") +
                 (grant.Operations.Contains("text") ? AutonomyGrant.TestNames + "\n" : "") +
                 "SHA-256\n" + grant.Sha256 + "\n\n" +
                 L("All local MCP clients can use this grant without individual prompts. Only approved test results can leave the desktop. Your provider may receive them. Keep one trusted client open.",
@@ -85,7 +106,8 @@ public partial class MainWindow
         }
         return Scroll(Split(Stack(
             Card(Kicker(L("ONE DEVICE   /   ONE APP", "EIN GERÄT   /   EINE APP")),
-                H(demo ? L("Offline registration", "Offline-Registrierung") : L("Read-only app checks", "App nur prüfen")),
+                H(demo ? L("Offline registration", "Offline-Registrierung") :
+                    eligible ? L("Developer tests", "Entwicklertests") : L("Read-only app checks", "App nur prüfen")),
                 Note(scope.Phone.Device.Model + "\n" + scope.App),
                 Split(Stack(Txt(L("Minutes · 1–10", "Minuten · 1–10")), minutes),
                     Stack(Txt(L("Actions · 1–40", "Aktionen · 1–40")), actionsLimit), 1),
